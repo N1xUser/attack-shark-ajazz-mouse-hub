@@ -1,5 +1,7 @@
 # Attack Shark X6 Hub
 
+![Attack Shark X6 Hub banner with a white gaming mouse and cyan lighting](docs/banner.jpg)
+
 An open-source replacement for the official **Attack Shark X6** software on Windows and Linux. The desktop app is called X6 Control. Adjust DPI, remap buttons, create macros, and configure lighting, sensor options, and sleep timers. Depending on the mouse revision, it supports USB, the 2.4 GHz receiver, and Bluetooth LE.
 
 ## Screenshots
