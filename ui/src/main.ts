@@ -340,7 +340,7 @@ function actionLabel(b: ButtonBinding) {
     const mods = [[1, "Ctrl"], [2, "Shift"], [4, "Alt"], [8, "Win"]].filter(([bit]) => a.modifiers & (bit as number)).map(([, n]) => n);
     return [...mods, keyName(a.key)].join(" + ");
   }
-  if (a.type === "macro") return `${t("macro")}: ${b.macro_def?.name || "—"}`;
+  if (a.type === "macro") return `${t("macro")}: ${b.macro_def?.name || "-"}`;
   const info = S.catalog.actions.find((x) => x.id === a.id);
   return info ? tAction(info.key) : `0x${a.id.toString(16)}`;
 }
