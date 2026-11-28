@@ -12,7 +12,7 @@ An open-source replacement for the official **Attack Shark X6** software on Wind
 
 ## Windows
 
-Open a successful **Build** run, download the `x6-control-windows-x64` artifact, extract the ZIP, and run the `*-setup.exe` installer. GitHub requires you to sign in to download workflow artifacts. [GitHub Actions](../../actions/workflows/build.yml)
+Download the x64 `*-setup.exe` installer and run it. [GitHub Releases](../../releases/latest)
 
 To build from source on 64-bit Windows 10 or 11, install Node.js 22, stable Rust with the `x86_64-pc-windows-msvc` target, Visual Studio Build Tools with the **Desktop development with C++** workload, and Microsoft Edge WebView2 Runtime. [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#windows)
 
@@ -27,6 +27,8 @@ The installer is written to `target/release/bundle/nsis/`. To create an MSI on W
 The USB cable and receiver use the Windows HID driver. For BLE, pair and connect the mouse in Windows Settings before opening the app.
 
 ## Linux
+
+Download the package for your distribution. Use `.deb` for Debian-based systems, `.rpm` for RPM-based systems, or make the portable `.AppImage` executable and run it. The AppImage uses the udev setup below for USB access. [GitHub Releases](../../releases/latest)
 
 Install Node.js 22, stable Rust, Tauri's system dependencies, and the udev and D-Bus libraries. On Ubuntu 24.04:
 

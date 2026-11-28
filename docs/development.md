@@ -29,7 +29,7 @@ To add a persistent field, update the Rust model and its TypeScript type, and su
 - `npm run build` checks TypeScript and generates `dist/`.
 - `cargo test --workspace --locked` tests the workspace with its locked dependencies.
 - `npm run tauri build -- --no-bundle` builds the local executable in `target/release/`.
-- The **Build** workflow tests the workspace on Linux and generates the x64 NSIS installer with MSVC on Windows. The automated tests use fixture profiles and reports. Hardware verification requires a physical Attack Shark X6.
+- The **Build** workflow tests the workspace and packages DEB, RPM, and AppImage builds on Linux. It runs the protocol tests and generates the x64 NSIS installer with MSVC on Windows. The automated tests use fixture profiles and reports. Hardware verification requires a physical Attack Shark X6.
 
 To verify against hardware, export the active profile, connect each transport individually, and check the title bar for the recognized connection. Change one DPI stage, apply the change, and test the physical DPI button. Reapply the exported profile when finished.
 
