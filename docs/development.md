@@ -1,50 +1,50 @@
-# Desarrollo de X6 Control
+# X6 Control development
 
-## Organización
+## Project layout
 
-| Ruta | Responsabilidad |
+| Path | Responsibility |
 | --- | --- |
-| `ui/src/main.ts` | Estado de la interfaz, perfiles, menú, DPI, edición de botones, aplicación de cambios y terminal. |
-| `ui/src/dom.ts`, `ui/src/styles.css` | Controles DOM reutilizables y estilos. |
-| `ui/src/fx/` | MagicBento, Star Border, Wake Slider, Ghost Fibers, Branched Menu y Letter Glitch. |
-| `ui/src/api.ts`, `ui/src/mock.ts` | Puente de comandos y eventos de Tauri y simulador para navegador. |
-| `ui/src/types.ts`, `ui/src/i18n.ts` | Tipos compartidos con el backend y textos en español e inglés. |
-| `src-tauri/` | Ventana nativa, detección del ratón, comandos, perfiles y configuración de instaladores. |
-| `crates/x6-protocol/` | Modelo, validación, codificación de reportes, decodificación de eventos y pruebas de protocolo. |
-| `crates/x6-hid/` | USB HID, Bluetooth LE y herramienta de diagnóstico `x6ctl`. |
-| `packaging/linux/` | Regla udev para los interfaces HID compatibles. |
-| `tools/re/` | Herramientas usadas durante el análisis del instalador original. |
-| `technical.md` | Protocolo, identificadores, transportes, comandos de Tauri y referencias. |
+| `ui/src/main.ts` | UI state, profiles, navigation, DPI stages, button editing, applying changes, and terminal history. |
+| `ui/src/dom.ts`, `ui/src/styles.css` | Shared DOM controls and styles. |
+| `ui/src/fx/` | MagicBento, Star Border, Wake Slider, Ghost Fibers, Branched Menu, and Letter Glitch. |
+| `ui/src/api.ts`, `ui/src/mock.ts` | Tauri command and event bridge, plus the browser simulator. |
+| `ui/src/types.ts`, `ui/src/i18n.ts` | Types shared with the backend, plus English and Spanish strings. |
+| `src-tauri/` | Native window, device discovery, commands, profiles, and installer settings. |
+| `crates/x6-protocol/` | Profile model, validation, report encoding, event decoding, and protocol tests. |
+| `crates/x6-hid/` | USB HID, Bluetooth LE, and the `x6ctl` diagnostic tool. |
+| `packaging/linux/` | udev rule for compatible HID interfaces. |
+| `tools/re/` | Tools used to analyze the original installer. |
+| `technical.md` | Protocol, identifiers, transports, Tauri commands, and references. |
 
-## Flujo de cambios
+## Applying changes
 
-La interfaz mantiene una copia editable del perfil activo. Después de editar un campo, guarda esa copia con un breve retraso. **Aplicar** guarda primero el perfil y solicita al backend que envíe las secciones modificadas desde la última aplicación exitosa. El backend valida el perfil, serializa los reportes y publica el progreso. La pestaña **Avanzado** permite volver a enviar el perfil completo.
+The UI keeps an editable copy of the active profile and saves it shortly after a field changes. **Apply** saves the profile first, then asks the backend to send the sections that changed since the last successful apply. The backend validates the profile, serializes the reports, and emits progress events. **Advanced** can resend the full profile.
 
-Los eventos de Tauri actualizan el estado del enlace y el progreso de aplicación. El simulador implementa la misma interfaz de comandos para que se puedan probar los controles en el navegador. Los efectos visuales viven en módulos TypeScript, JavaScript y CSS. Los controles DPI conservan entradas nativas para el teclado y las tecnologías de asistencia.
+Tauri events update the connection status and apply progress. The simulator implements the same command interface for browser testing. Visual effects live in TypeScript, JavaScript, and CSS. DPI sliders use native range inputs for keyboard and assistive technology support.
 
-Para añadir un campo persistente, actualiza el modelo Rust y su tipo TypeScript, y proporciona un valor por defecto compatible con los perfiles anteriores. Si también cambia un reporte, actualiza el codificador y el cálculo de diferencias, y añade una prueba con los bytes esperados. [Formato de los reportes](../technical.md)
+To add a persistent field, update the Rust model and its TypeScript type, and supply a default for existing profiles. If a report changes, update the encoder and diff logic and add a test with the expected bytes. [Report formats](../technical.md)
 
-## Verificación
+## Verification
 
-- `npm run build` comprueba TypeScript y genera `dist/`.
-- `cargo test --workspace --locked` verifica el workspace con las dependencias fijadas.
-- `npm run tauri build -- --no-bundle` genera el ejecutable local en `target/release/`.
-- El flujo **Build** prueba el workspace en Linux y compila el instalador NSIS en Windows x64 con MSVC. Los tests automatizados usan perfiles y reportes de prueba. La comprobación física requiere conectar un Attack Shark X6.
+- `npm run build` checks TypeScript and generates `dist/`.
+- `cargo test --workspace --locked` tests the workspace with its locked dependencies.
+- `npm run tauri build -- --no-bundle` builds the local executable in `target/release/`.
+- The **Build** workflow tests the workspace on Linux and generates the x64 NSIS installer with MSVC on Windows. The automated tests use fixture profiles and reports. Hardware verification requires a physical Attack Shark X6.
 
-Para verificar con hardware, exporta el perfil activo, conecta un transporte a la vez y comprueba que la barra superior lo reconoce. Guarda un cambio de DPI, aplica y comprueba el botón físico que recorre los niveles. Repite con los transportes que quieras validar y vuelve a aplicar el perfil exportado al terminar.
+To verify against hardware, export the active profile, connect each transport individually, and check the title bar for the recognized connection. Change one DPI stage, apply the change, and test the physical DPI button. Reapply the exported profile when finished.
 
 ## CLI
 
-Usa `cargo run -p x6-hid --bin x6ctl -- <comando>`.
+Run `cargo run -p x6-hid --bin x6ctl -- <command>`.
 
-| Comando | Resultado |
+| Command | Result |
 | --- | --- |
-| `list` | Interfaces USB HID detectadas. |
-| `ble` | Periférico BLE compatible conectado mediante el sistema. |
-| `monitor` | Eventos recibidos desde el dispositivo. |
-| `catalog` | Acciones, teclas y botones disponibles en JSON. |
-| `default-profile` | Perfil de fábrica en JSON. |
-| `packets [perfil.json]` | Vista previa de los reportes que generaría el perfil. |
-| `apply perfil.json` | Escribe el perfil completo en el dispositivo. |
-| `reset` | Escribe el perfil de fábrica. |
-| `read` | Intenta leer el perfil del ratón. Función experimental. |
+| `list` | Detected USB HID interfaces. |
+| `ble` | Compatible BLE peripheral connected through the operating system. |
+| `monitor` | Events received from the device. |
+| `catalog` | Available actions, keys, and buttons in JSON. |
+| `default-profile` | Factory profile in JSON. |
+| `packets [profile.json]` | Preview of reports for the profile. |
+| `apply profile.json` | Writes the full profile to the mouse. |
+| `reset` | Writes the factory profile. |
+| `read` | Attempts to read the current mouse settings. Experimental. |

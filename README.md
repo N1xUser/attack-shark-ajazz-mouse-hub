@@ -1,20 +1,18 @@
 # X6 Control
 
-Configurador para el ratón **Attack Shark X6** en Windows y Linux. Permite cambiar el DPI, reasignar botones, crear macros y ajustar la iluminación, el sensor y los tiempos de reposo. Admite cable USB, receptor de 2,4 GHz y Bluetooth LE, según la versión del ratón.
+A Windows and Linux configurator for the **Attack Shark X6** mouse. Adjust DPI, remap buttons, create macros, and configure lighting, sensor options, and sleep timers. Depending on the mouse revision, it supports USB, the 2.4 GHz receiver, and Bluetooth LE.
 
-## Capturas
+## Screenshots
 
-Capturas de X6 Control en modo demo, con un ratón simulado.
+![Button configuration and all eight DPI stages](docs/screenshots/buttons-dpi.png)
 
-![Configuración de botones y los ocho niveles DPI](docs/screenshots/buttons-dpi.png)
-
-![Ajustes del sensor y del DPI](docs/screenshots/sensor.png)
+![Sensor and DPI settings](docs/screenshots/sensor.png)
 
 ## Windows
 
-En [Actions](../../actions/workflows/build.yml), abre una ejecución exitosa de **Build**, descarga el artefacto `x6-control-windows-x64`, extrae el ZIP y ejecuta el instalador `*-setup.exe`. GitHub requiere iniciar sesión para descargar artefactos de Actions.
+Open a successful **Build** run, download the `x6-control-windows-x64` artifact, extract the ZIP, and run the `*-setup.exe` installer. GitHub requires you to sign in to download workflow artifacts. [GitHub Actions](../../actions/workflows/build.yml)
 
-Para compilar en Windows 10 u 11 de 64 bits, instala Node.js 22, Rust estable con el objetivo `x86_64-pc-windows-msvc`, Visual Studio Build Tools con la carga **Desarrollo para el escritorio con C++** y Microsoft Edge WebView2 Runtime. [Requisitos de Tauri](https://v2.tauri.app/start/prerequisites/#windows)
+To build from source on 64-bit Windows 10 or 11, install Node.js 22, stable Rust with the `x86_64-pc-windows-msvc` target, Visual Studio Build Tools with the **Desktop development with C++** workload, and Microsoft Edge WebView2 Runtime. [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#windows)
 
 ```powershell
 rustup default stable-x86_64-pc-windows-msvc
@@ -22,13 +20,13 @@ npm ci
 npm run tauri build -- --bundles nsis
 ```
 
-El instalador queda en `target/release/bundle/nsis/`. Para generar un MSI en Windows, ejecuta `npm run tauri build -- --bundles msi`. [Instaladores de Tauri](https://v2.tauri.app/distribute/windows-installer/)
+The installer is written to `target/release/bundle/nsis/`. To create an MSI on Windows, run `npm run tauri build -- --bundles msi`. [Tauri installers](https://v2.tauri.app/distribute/windows-installer/)
 
-El cable y el receptor usan el controlador HID de Windows. Para BLE, empareja y conecta el ratón desde Configuración antes de abrir la app.
+The USB cable and receiver use the Windows HID driver. For BLE, pair and connect the mouse in Windows Settings before opening the app.
 
 ## Linux
 
-Instala Node.js 22, Rust estable, las dependencias de Tauri y las bibliotecas de udev y D-Bus. En Ubuntu 24.04:
+Install Node.js 22, stable Rust, Tauri's system dependencies, and the udev and D-Bus libraries. On Ubuntu 24.04:
 
 ```bash
 sudo apt update
@@ -38,9 +36,9 @@ npm run tauri build -- --no-bundle
 ./target/release/x6-control
 ```
 
-Para generar paquetes, ejecuta `npm run tauri build -- --bundles deb,rpm,appimage`. Los archivos quedan en `target/release/bundle/`. Para compilar en otras distribuciones, consulta las dependencias de tu gestor de paquetes. [Requisitos de Tauri para Linux](https://v2.tauri.app/start/prerequisites/#linux)
+To generate packages, run `npm run tauri build -- --bundles deb,rpm,appimage`. The files are written to `target/release/bundle/`. Use your distribution's package manager to install the equivalent dependencies. [Tauri prerequisites for Linux](https://v2.tauri.app/start/prerequisites/#linux)
 
-Si el receptor o el cable aparece sin permisos, pulsa **Conceder acceso** en la app y vuelve a conectarlo. También puedes instalar la regla manualmente.
+If the app reports a permissions problem with the cable or receiver, click **Grant access** and reconnect the device. You can also install the udev rule manually.
 
 ```bash
 sudo install -Dm0644 packaging/linux/70-x6-control.rules /etc/udev/rules.d/70-x6-control.rules
@@ -48,19 +46,19 @@ sudo udevadm control --reload-rules
 sudo udevadm trigger --action=change --subsystem-match=hidraw
 ```
 
-Para BLE, conecta el ratón desde el gestor Bluetooth del sistema. El backend usa BlueZ en Linux y WinRT en Windows.
+For BLE, connect the mouse from the system Bluetooth settings. The backend uses BlueZ on Linux and WinRT on Windows.
 
-## Uso
+## Usage
 
-1. Conecta el X6 y comprueba el estado del dispositivo en la barra superior. Si hay más de un transporte disponible, la app prioriza cable, receptor y BLE, en ese orden.
-2. En **Botones**, elige una zona de la imagen del ratón o un botón de la lista y asigna una acción, un atajo o una macro.
-3. Debajo del editor se muestran los ocho niveles **DPI**. Ajusta el valor con el deslizador o el campo numérico, haz clic en el nombre para elegir el nivel activo y usa el interruptor para activarlo o desactivarlo. Puedes dejar solo un nivel encendido. El icono de bombilla abre el selector del color LED de ese nivel.
-4. Usa **LED**, **Sensor** y **Energía** para ajustar la iluminación, el polling rate, la distancia de despegue (LOD), el filtrado del sensor, el debounce y los tiempos de reposo.
-5. Pulsa **Aplicar** o `Ctrl+S` para enviar los cambios al ratón. **Perfiles** permite guardar, importar y exportar ajustes JSON. **Restaurar fábrica** reescribe los ajustes del dispositivo.
+1. Connect the X6 and check its status in the title bar. When several connections are available, the app tries USB, the receiver, and BLE in that order.
+2. Under **Buttons**, select a hotspot on the mouse diagram or a button from the list, then assign an action, shortcut, or macro.
+3. The eight **DPI** stages appear below the editor. Adjust a stage with its slider or numeric field, click its name to make it active, and use the switch to turn it on or off. One or more stages must stay enabled. The light bulb opens the LED color picker for that stage.
+4. Use **LED**, **Sensor**, and **Power** to adjust lighting, polling rate, lift-off distance (LOD), sensor filtering, debounce, and sleep timers.
+5. Click **Apply** or press `Ctrl+S` to send changes to the mouse. Use **Profiles** to save, import, or export JSON profiles. **Factory reset** writes the default settings to the device.
 
-La mini terminal conserva las últimas operaciones de la interfaz y muestra cada comando después de `$`. Los perfiles se guardan en `%APPDATA%\dev.x6control.app\profiles.json` en Windows y en `${XDG_CONFIG_HOME:-$HOME/.config}/dev.x6control.app/profiles.json` en Linux. La lectura desde el dispositivo es experimental. Los detalles y las variantes de firmware conocidas están en la [documentación técnica](technical.md).
+The terminal shows recent operations, each prefixed with `$`. Profiles are stored at `%APPDATA%\dev.x6control.app\profiles.json` on Windows and `${XDG_CONFIG_HOME:-$HOME/.config}/dev.x6control.app/profiles.json` on Linux. Reading settings from the mouse is experimental. See the [technical reference](technical.md) for protocol details and known firmware variants.
 
-## Desarrollo y diagnóstico
+## Development and diagnostics
 
 ```sh
 npm ci
@@ -72,8 +70,8 @@ cargo run -p x6-hid --bin x6ctl -- list
 cargo run -p x6-hid --bin x6ctl -- default-profile
 ```
 
-`npm run dev` abre la interfaz en el navegador con datos de prueba. `npm run tauri dev` inicia la aplicación con acceso al dispositivo. [Guía de desarrollo y verificación](docs/development.md)
+`npm run dev` opens the UI in a browser with test data. `npm run tauri dev` starts the desktop app with hardware access. [Development and verification guide](docs/development.md)
 
-## Créditos
+## Credits
 
-Proyecto independiente para el Attack Shark X6. Los efectos de interfaz adaptan componentes de [React Bits](https://github.com/DavidHDev/react-bits), de David Haz. Sus términos se recogen en [el aviso de licencia](docs/react-bits-license.md).
+X6 Control is an independent project for the Attack Shark X6. Its interface effects adapt components by David Haz. [React Bits](https://github.com/DavidHDev/react-bits) · [License notice](docs/react-bits-license.md)
