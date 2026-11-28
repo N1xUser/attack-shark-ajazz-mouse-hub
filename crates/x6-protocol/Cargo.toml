@@ -1,0 +1,11 @@
+[package]
+name = "x6-protocol"
+description = "Pure (I/O-free) encoder/decoder for the Attack Shark X6 vendor HID protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,300 @@
+//! USB HID transport (cable and 2.4 GHz receiver).
+//!
+//! * config collection: usage page 0x0B / usage 0; status: usage page 0x0A;
+//! * wired (0xFA61) preferred over the dongle (0xFA60);
+//! * every write is answered with an ACK status event
+//!   `03 <dev> 50 <0=ok|1=fail> <report id>`; on the dongle a report is resent
+//!   up to 10 times until acknowledged (original behaviour);
+//! * macros go out as three 64-byte chunks;
+//! * writes are trimmed to the sizes declared by the HID descriptor.
+
+use std::ffi::CString;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use hidapi::{DeviceInfo, HidApi};
+use serde::Serialize;
+use x6_protocol::packets::{self, Packet, Section};
+use x6_protocol::{DeviceEvent, Profile, PID_DONGLE, PID_WIRED, USAGE_PAGE_FEATURE, USAGE_PAGE_MONITOR, VENDOR_ID};
+
+use crate::{check_writable, Callback, Error, Link, MonitorMsg, Result};
+
+impl Link {
+    fn from_pid(pid: u16) -> Option<Self> {
+        match pid {
+            PID_WIRED => Some(Self::Wired),
+            PID_DONGLE => Some(Self::Dongle),
+            _ => None,
+        }
+    }
+}
+
+/// A physical device found during enumeration.
+#[derive(Debug, Clone, Serialize)]
+pub struct Candidate {
+    pub link: Link,
+    pub product_id: u16,
+    pub product: Option<String>,
+    pub serial: Option<String>,
+    #[serde(skip)]
+    pub feature_path: CString,
+    #[serde(skip)]
+    pub monitor_path: Option<CString>,
+    /// Display form of the feature path.
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Timing {
+    /// Wired: maximum wait for the ACK after each write.
+    pub wired_ack_wait: Duration,
+    pub wired_macro_chunk: Duration,
+    pub wireless_ack_wait: Duration,
+    pub wireless_macro_chunk: Duration,
+    pub wireless_attempts: u32,
+    pub read_settle: Duration,
+}
+
+impl Default for Timing {
+    /// Values used by the original application.
+    fn default() -> Self {
+        Self {
+            wired_ack_wait: Duration::from_millis(500),
+            wired_macro_chunk: Duration::from_millis(200),
+            wireless_ack_wait: Duration::from_millis(500),
+            wireless_macro_chunk: Duration::from_millis(1000),
+            wireless_attempts: 10,
+            read_settle: Duration::from_millis(250),
+        }
+    }
+}
+
+fn is_standard_page(page: u16) -> bool {
+    matches!(page, 0x01 | 0x07 | 0x08 | 0x09 | 0x0C)
+}
+
+/// Enumerate supported USB devices. Wired entries come first.
+pub fn discover(api: &HidApi) -> Vec<Candidate> {
+    let mut by_pid: Vec<(u16, Vec<&DeviceInfo>)> = Vec::new();
+    for d in api.device_list().filter(|d| d.vendor_id() == VENDOR_ID) {
+        if Link::from_pid(d.product_id()).is_none() {
+            continue;
+        }
+        match by_pid.iter_mut().find(|(p, _)| *p == d.product_id()) {
+            Some((_, v)) => v.push(d),
+            None => by_pid.push((d.product_id(), vec![d])),
+        }
+    }
+
+    let mut out = Vec::new();
+    for (pid, ifaces) in by_pid {
+        let feature = ifaces.iter().find(|d| d.usage_page() == USAGE_PAGE_FEATURE).or_else(|| {
+            ifaces.iter().find(|d| !is_standard_page(d.usage_page()) && d.usage_page() != USAGE_PAGE_MONITOR)
+        });
+        let Some(feature) = feature else { continue };
+        let monitor = ifaces.iter().find(|d| d.usage_page() == USAGE_PAGE_MONITOR);
+        out.push(Candidate {
+            link: Link::from_pid(pid).unwrap(),
+            product_id: pid,
+            product: feature.product_string().map(str::to_owned),
+            serial: feature.serial_number().map(str::to_owned),
+            path: feature.path().to_string_lossy().into_owned(),
+            feature_path: feature.path().to_owned(),
+            monitor_path: monitor.map(|m| m.path().to_owned()),
+        });
+    }
+    out.sort_by_key(|c| c.link as u8);
+    out
+}
+
+#[derive(Default)]
+struct AckState {
+    /// (report id, ok) of the last ACK received.
+    last: Option<(u8, bool)>,
+}
+
+type Ack = Arc<(Mutex<AckState>, Condvar)>;
+
+pub struct HidDevice {
+    pub info: Candidate,
+    feature: Mutex<hidapi::HidDevice>,
+    ack: Ack,
+    stop: Arc<AtomicBool>,
+    monitor: Option<JoinHandle<()>>,
+    pub timing: Timing,
+}
+
+impl HidDevice {
+    /// Open the configuration interface and start the status listener.
+    pub fn open(api: &HidApi, c: &Candidate, on_msg: Callback) -> Result<Self> {
+        let feature = api.open_path(&c.feature_path)?;
+        let ack: Ack = Arc::new((Mutex::new(AckState::default()), Condvar::new()));
+        let stop = Arc::new(AtomicBool::new(false));
+
+        let monitor = match &c.monitor_path {
+            Some(p) => {
+                let dev = api.open_path(p)?;
+                let (ack, stop) = (ack.clone(), stop.clone());
+                Some(
+                    thread::Builder::new()
+                        .name("x6-monitor".into())
+                        .spawn(move || monitor_loop(dev, ack, stop, on_msg))
+                        .expect("spawn monitor"),
+                )
+            }
+            None => {
+                log::warn!("no status interface (usage page 0x0A); events and ACKs disabled");
+                None
+            }
+        };
+
+        Ok(Self { info: c.clone(), feature: Mutex::new(feature), ack, stop, monitor, timing: Timing::default() })
+    }
+
+    fn write(&self, bytes: &[u8]) -> Result<()> {
+        check_writable(bytes[0])?;
+        let bytes = packets::wire_bytes(bytes);
+        log::debug!("SET_FEATURE {:02x?}", bytes);
+        self.feature.lock().unwrap().send_feature_report(&bytes)?;
+        Ok(())
+    }
+
+    fn get(&self, report_id: u8, len: usize) -> Result<Vec<u8>> {
+        let mut buf = vec![0u8; len];
+        buf[0] = report_id;
+        let n = self.feature.lock().unwrap().get_feature_report(&mut buf)?;
+        buf.truncate(n);
+        log::debug!("GET_FEATURE {:02x?}", buf);
+        Ok(buf)
+    }
+
+    fn clear_ack(&self) {
+        self.ack.0.lock().unwrap().last = None;
+    }
+
+    /// Wait for the ACK of `report`. Returns Some(ok) or None on timeout.
+    fn wait_ack(&self, report: u8, timeout: Duration) -> Option<bool> {
+        let (lock, cv) = &*self.ack;
+        let deadline = Instant::now() + timeout;
+        let mut st = lock.lock().unwrap();
+        loop {
+            if let Some((id, ok)) = st.last {
+                if id == report {
+                    return Some(ok);
+                }
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                return None;
+            }
+            st = cv.wait_timeout(st, deadline - now).unwrap().0;
+        }
+    }
+
+    fn write_once(&self, pkt: &Packet, wireless: bool) -> Result<()> {
+        if matches!(pkt.section, Section::Macro(_)) {
+            let gap = if wireless { self.timing.wireless_macro_chunk } else { self.timing.wired_macro_chunk };
+            for c in packets::macro_chunks(pkt, wireless) {
+                self.write(&c)?;
+                thread::sleep(gap);
+            }
+            Ok(())
+        } else {
+            self.write(&pkt.bytes)
+        }
+    }
+
+    /// Send one logical report using the strategy for the current link.
+    pub fn send(&self, pkt: &Packet) -> Result<()> {
+        let id = pkt.report_id();
+        let t = self.timing;
+        if self.monitor.is_none() {
+            self.write_once(pkt, self.info.link == Link::Dongle)?;
+            thread::sleep(t.wired_ack_wait);
+            return Ok(());
+        }
+        match self.info.link {
+            Link::Wired => {
+                self.clear_ack();
+                self.write_once(pkt, false)?;
+                match self.wait_ack(id, t.wired_ack_wait) {
+                    Some(false) => Err(Error::Rejected(id)),
+                    _ => Ok(()), // the cable path never retried in the original
+                }
+            }
+            _ => {
+                self.clear_ack();
+                for attempt in 0..t.wireless_attempts {
+                    log::debug!("wireless send 0x{id:02x} attempt {}", attempt + 1);
+                    self.write_once(pkt, true)?;
+                    match self.wait_ack(id, t.wireless_ack_wait) {
+                        Some(true) => return Ok(()),
+                        Some(false) => return Err(Error::Rejected(id)),
+                        None => {}
+                    }
+                }
+                Err(Error::NoAck(id))
+            }
+        }
+    }
+
+    /// EXPERIMENTAL read handshake: SET_FEATURE `a0 <id> <len> 00 <param>`,
+    /// wait, GET_FEATURE a0 (byte 1 == 1 -> granted), GET_FEATURE <id>.
+    pub fn read_report(&self, report_id: u8, param: u8) -> Result<Vec<u8>> {
+        self.write(&packets::read_request(report_id, param))?;
+        thread::sleep(self.timing.read_settle);
+        let grant = self.get(packets::READ_REQUEST_ID, 8)?;
+        if grant.get(1) != Some(&1) {
+            return Err(Error::ReadDenied(report_id));
+        }
+        let len = packets::descriptor_len(report_id).unwrap_or(64);
+        self.get(report_id, len)
+    }
+
+    pub fn read_profile(&self, base: &Profile) -> Result<Profile> {
+        let mut p = base.clone();
+        let gap = Duration::from_millis(400);
+        packets::decode_dpi(&self.read_report(0x04, 1)?, &mut p)?;
+        thread::sleep(gap);
+        packets::decode_lighting(&self.read_report(0x05, 1)?, &mut p)?;
+        thread::sleep(gap);
+        packets::decode_polling(&self.read_report(0x06, 1)?, &mut p)?;
+        thread::sleep(gap);
+        packets::decode_key_map(&self.read_report(0x08, 1)?, &mut p)?;
+        Ok(p)
+    }
+}
+
+impl Drop for HidDevice {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(h) = self.monitor.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+fn monitor_loop(dev: hidapi::HidDevice, ack: Ack, stop: Arc<AtomicBool>, on_msg: Callback) {
+    let mut buf = [0u8; 64];
+    while !stop.load(Ordering::SeqCst) {
+        match dev.read_timeout(&mut buf, 200) {
+            Ok(0) => continue,
+            Ok(n) => {
+                let msg = MonitorMsg::from_report(&buf[..n]);
+                if let MonitorMsg::Event { event: DeviceEvent::Ack { ok, report }, .. } = &msg {
+                    let (l, cv) = &*ack;
+                    l.lock().unwrap().last = Some((*report, *ok));
+                    cv.notify_all();
+                }
+                on_msg(msg);
+            }
+            Err(e) => {
+                log::warn!("monitor read failed: {e}");
+                on_msg(MonitorMsg::Lost);
+                return;
+            }
+        }
+    }
+}

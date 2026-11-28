@@ -1,0 +1,73 @@
+// Browser-only fake backend (used when not running inside Tauri).
+// Data files are generated with `x6ctl catalog` / `x6ctl default-profile`.
+// Add `?perm` to the URL to preview the "permission needed" state.
+
+import catalog from "./mock-catalog.json";
+import defaultProfile from "./mock-profile.json";
+import type { Profile, Status, StoreData } from "./types";
+
+const listeners: Record<string, ((p: unknown) => void)[]> = {};
+const emit = (ev: string, p: unknown) => (listeners[ev] ?? []).forEach((cb) => cb(p));
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+const permMode = typeof location !== "undefined" && location.search.includes("perm");
+
+let status: Status = permMode
+  ? { connected: false, link: null, product: null, device_id: null, battery: null, charging: false, dpi_stage: null,
+      busy: false, needs_permission: true, error: "failed to open device with path /dev/hidraw2: Permission denied (os error 13)" }
+  : { connected: true, link: "dongle", product: "2.4G Wireless Device", device_id: 0x10, battery: 70, charging: false,
+      dpi_stage: 1, busy: false, needs_permission: false, error: null };
+
+const store: StoreData = {
+  active: "p1",
+  profiles: [{ id: "p1", profile: clone(defaultProfile) as Profile }],
+};
+
+export const mock = {
+  listen(ev: string, cb: (p: unknown) => void) {
+    (listeners[ev] ??= []).push(cb);
+  },
+  async invoke<T>(cmd: string, a: Record<string, any> = {}): Promise<T> {
+    const r = (v: unknown) => clone(v) as T;
+    switch (cmd) {
+      case "get_catalog": return r({ ...catalog, platform: "linux" });
+      case "get_status": return r(status);
+      case "get_store": return r(store);
+      case "save_profile": {
+        const e = store.profiles.find((p) => p.id === a.id);
+        if (e) e.profile = clone(a.profile);
+        return r(null);
+      }
+      case "create_profile": {
+        const id = `p${Date.now()}`;
+        const p = clone(a.profile ?? defaultProfile) as Profile;
+        p.name = a.name;
+        store.profiles.push({ id, profile: p });
+        return r(id);
+      }
+      case "delete_profile":
+        if (store.profiles.length <= 1) throw "at least one profile must remain";
+        store.profiles = store.profiles.filter((p) => p.id !== a.id);
+        if (store.active === a.id) store.active = store.profiles[0].id;
+        return r(null);
+      case "set_active": store.active = a.id; return r(null);
+      case "apply_profile":
+      case "reset_device": {
+        status = { ...status, busy: true }; emit("device-status", status);
+        for (let i = 1; i <= 5; i++) {
+          await new Promise((res) => setTimeout(res, 220));
+          emit("apply-progress", { done: i, total: 5 });
+        }
+        status = { ...status, busy: false }; emit("device-status", status);
+        return r(5);
+      }
+      case "read_from_device": return r(store.profiles.find((p) => p.id === store.active)!.profile);
+      case "fix_permissions":
+        await new Promise((res) => setTimeout(res, 600));
+        status = { ...status, needs_permission: false, error: null, connected: true, link: "dongle", battery: 80 };
+        emit("device-status", status);
+        return r(null);
+      case "preview_packets": return r([["(mock)", "run inside Tauri to see real bytes"]]);
+    }
+    throw `mock: unknown command ${cmd}`;
+  },
+};

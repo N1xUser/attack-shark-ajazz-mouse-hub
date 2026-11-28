@@ -1,0 +1,885 @@
+{
+  "actions": [
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 1,
+      "key": "left_click"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 2,
+      "key": "right_click"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 3,
+      "key": "wheel_click"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 4,
+      "key": "forward"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 5,
+      "key": "backward"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 9,
+      "key": "double_click"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 10,
+      "key": "fire_button"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 22,
+      "key": "easy_aim"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 11,
+      "key": "scroll_up"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 12,
+      "key": "scroll_down"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 13,
+      "key": "tilt_left"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 14,
+      "key": "tilt_right"
+    },
+    {
+      "category": "mouse",
+      "confirmed": true,
+      "id": 0,
+      "key": "button_off"
+    },
+    {
+      "category": "dpi",
+      "confirmed": true,
+      "id": 6,
+      "key": "dpi_cycle"
+    },
+    {
+      "category": "dpi",
+      "confirmed": true,
+      "id": 7,
+      "key": "dpi_up"
+    },
+    {
+      "category": "dpi",
+      "confirmed": true,
+      "id": 8,
+      "key": "dpi_down"
+    },
+    {
+      "category": "dpi",
+      "confirmed": true,
+      "id": 23,
+      "key": "led_loop"
+    },
+    {
+      "category": "keyboard",
+      "confirmed": true,
+      "id": 16,
+      "key": "shortcut"
+    },
+    {
+      "category": "keyboard",
+      "confirmed": true,
+      "id": 17,
+      "key": "macro"
+    },
+    {
+      "category": "media",
+      "confirmed": true,
+      "id": 64,
+      "key": "media_player"
+    },
+    {
+      "category": "media",
+      "confirmed": true,
+      "id": 65,
+      "key": "play_pause"
+    },
+    {
+      "category": "media",
+      "confirmed": true,
+      "id": 66,
+      "key": "media_stop"
+    },
+    {
+      "category": "media",
+      "confirmed": true,
+      "id": 67,
+      "key": "previous_track"
+    },
+    {
+      "category": "media",
+      "confirmed": true,
+      "id": 68,
+      "key": "next_track"
+    },
+    {
+      "category": "media",
+      "confirmed": true,
+      "id": 69,
+      "key": "volume_up"
+    },
+    {
+      "category": "media",
+      "confirmed": true,
+      "id": 70,
+      "key": "volume_down"
+    },
+    {
+      "category": "media",
+      "confirmed": true,
+      "id": 71,
+      "key": "mute"
+    },
+    {
+      "category": "browser",
+      "confirmed": true,
+      "id": 80,
+      "key": "browser_home"
+    },
+    {
+      "category": "browser",
+      "confirmed": true,
+      "id": 81,
+      "key": "browser_favorites"
+    },
+    {
+      "category": "browser",
+      "confirmed": true,
+      "id": 82,
+      "key": "browser_forward"
+    },
+    {
+      "category": "browser",
+      "confirmed": true,
+      "id": 83,
+      "key": "browser_backward"
+    },
+    {
+      "category": "browser",
+      "confirmed": true,
+      "id": 84,
+      "key": "browser_stop"
+    },
+    {
+      "category": "browser",
+      "confirmed": true,
+      "id": 85,
+      "key": "browser_refresh"
+    },
+    {
+      "category": "browser",
+      "confirmed": true,
+      "id": 86,
+      "key": "browser_search"
+    },
+    {
+      "category": "system",
+      "confirmed": true,
+      "id": 87,
+      "key": "email"
+    },
+    {
+      "category": "system",
+      "confirmed": true,
+      "id": 88,
+      "key": "calculator"
+    },
+    {
+      "category": "system",
+      "confirmed": true,
+      "id": 89,
+      "key": "my_computer"
+    },
+    {
+      "category": "edit",
+      "confirmed": true,
+      "id": 32,
+      "key": "cut"
+    },
+    {
+      "category": "edit",
+      "confirmed": true,
+      "id": 33,
+      "key": "copy"
+    },
+    {
+      "category": "edit",
+      "confirmed": true,
+      "id": 34,
+      "key": "paste"
+    },
+    {
+      "category": "edit",
+      "confirmed": true,
+      "id": 35,
+      "key": "open"
+    },
+    {
+      "category": "edit",
+      "confirmed": true,
+      "id": 36,
+      "key": "save"
+    },
+    {
+      "category": "edit",
+      "confirmed": true,
+      "id": 37,
+      "key": "find"
+    },
+    {
+      "category": "edit",
+      "confirmed": true,
+      "id": 38,
+      "key": "redo"
+    },
+    {
+      "category": "edit",
+      "confirmed": false,
+      "id": 39,
+      "key": "undo"
+    },
+    {
+      "category": "edit",
+      "confirmed": true,
+      "id": 40,
+      "key": "select_all"
+    },
+    {
+      "category": "edit",
+      "confirmed": true,
+      "id": 41,
+      "key": "print"
+    },
+    {
+      "category": "edit",
+      "confirmed": false,
+      "id": 47,
+      "key": "new"
+    },
+    {
+      "category": "edit",
+      "confirmed": false,
+      "id": 48,
+      "key": "zoom_in"
+    },
+    {
+      "category": "edit",
+      "confirmed": false,
+      "id": 49,
+      "key": "zoom_out"
+    },
+    {
+      "category": "system",
+      "confirmed": true,
+      "id": 42,
+      "key": "close_window"
+    },
+    {
+      "category": "system",
+      "confirmed": true,
+      "id": 43,
+      "key": "swap_windows"
+    },
+    {
+      "category": "system",
+      "confirmed": true,
+      "id": 44,
+      "key": "show_desktop"
+    },
+    {
+      "category": "system",
+      "confirmed": true,
+      "id": 45,
+      "key": "run_command"
+    },
+    {
+      "category": "system",
+      "confirmed": true,
+      "id": 46,
+      "key": "lock_pc"
+    },
+    {
+      "category": "system",
+      "confirmed": true,
+      "id": 50,
+      "key": "screen_capture"
+    },
+    {
+      "category": "advanced",
+      "confirmed": false,
+      "id": 54,
+      "key": "profile_cycle"
+    },
+    {
+      "category": "advanced",
+      "confirmed": false,
+      "id": 55,
+      "key": "profile_up"
+    },
+    {
+      "category": "advanced",
+      "confirmed": false,
+      "id": 56,
+      "key": "profile_down"
+    },
+    {
+      "category": "advanced",
+      "confirmed": false,
+      "id": 52,
+      "key": "factory_0x34"
+    },
+    {
+      "category": "advanced",
+      "confirmed": false,
+      "id": 19,
+      "key": "factory_0x13"
+    },
+    {
+      "category": "advanced",
+      "confirmed": false,
+      "id": 21,
+      "key": "factory_0x15"
+    },
+    {
+      "category": "advanced",
+      "confirmed": false,
+      "id": 115,
+      "key": "factory_0x73"
+    }
+  ],
+  "keys": [
+    {
+      "name": "A",
+      "usage": 4
+    },
+    {
+      "name": "B",
+      "usage": 5
+    },
+    {
+      "name": "C",
+      "usage": 6
+    },
+    {
+      "name": "D",
+      "usage": 7
+    },
+    {
+      "name": "E",
+      "usage": 8
+    },
+    {
+      "name": "F",
+      "usage": 9
+    },
+    {
+      "name": "G",
+      "usage": 10
+    },
+    {
+      "name": "H",
+      "usage": 11
+    },
+    {
+      "name": "I",
+      "usage": 12
+    },
+    {
+      "name": "J",
+      "usage": 13
+    },
+    {
+      "name": "K",
+      "usage": 14
+    },
+    {
+      "name": "L",
+      "usage": 15
+    },
+    {
+      "name": "M",
+      "usage": 16
+    },
+    {
+      "name": "N",
+      "usage": 17
+    },
+    {
+      "name": "O",
+      "usage": 18
+    },
+    {
+      "name": "P",
+      "usage": 19
+    },
+    {
+      "name": "Q",
+      "usage": 20
+    },
+    {
+      "name": "R",
+      "usage": 21
+    },
+    {
+      "name": "S",
+      "usage": 22
+    },
+    {
+      "name": "T",
+      "usage": 23
+    },
+    {
+      "name": "U",
+      "usage": 24
+    },
+    {
+      "name": "V",
+      "usage": 25
+    },
+    {
+      "name": "W",
+      "usage": 26
+    },
+    {
+      "name": "X",
+      "usage": 27
+    },
+    {
+      "name": "Y",
+      "usage": 28
+    },
+    {
+      "name": "Z",
+      "usage": 29
+    },
+    {
+      "name": "1",
+      "usage": 30
+    },
+    {
+      "name": "2",
+      "usage": 31
+    },
+    {
+      "name": "3",
+      "usage": 32
+    },
+    {
+      "name": "4",
+      "usage": 33
+    },
+    {
+      "name": "5",
+      "usage": 34
+    },
+    {
+      "name": "6",
+      "usage": 35
+    },
+    {
+      "name": "7",
+      "usage": 36
+    },
+    {
+      "name": "8",
+      "usage": 37
+    },
+    {
+      "name": "9",
+      "usage": 38
+    },
+    {
+      "name": "0",
+      "usage": 39
+    },
+    {
+      "name": "Enter",
+      "usage": 40
+    },
+    {
+      "name": "Esc",
+      "usage": 41
+    },
+    {
+      "name": "Backspace",
+      "usage": 42
+    },
+    {
+      "name": "Tab",
+      "usage": 43
+    },
+    {
+      "name": "Space",
+      "usage": 44
+    },
+    {
+      "name": "-",
+      "usage": 45
+    },
+    {
+      "name": "=",
+      "usage": 46
+    },
+    {
+      "name": "[",
+      "usage": 47
+    },
+    {
+      "name": "]",
+      "usage": 48
+    },
+    {
+      "name": "\\",
+      "usage": 49
+    },
+    {
+      "name": ";",
+      "usage": 51
+    },
+    {
+      "name": "'",
+      "usage": 52
+    },
+    {
+      "name": "`",
+      "usage": 53
+    },
+    {
+      "name": ",",
+      "usage": 54
+    },
+    {
+      "name": ".",
+      "usage": 55
+    },
+    {
+      "name": "/",
+      "usage": 56
+    },
+    {
+      "name": "Caps Lock",
+      "usage": 57
+    },
+    {
+      "name": "F1",
+      "usage": 58
+    },
+    {
+      "name": "F2",
+      "usage": 59
+    },
+    {
+      "name": "F3",
+      "usage": 60
+    },
+    {
+      "name": "F4",
+      "usage": 61
+    },
+    {
+      "name": "F5",
+      "usage": 62
+    },
+    {
+      "name": "F6",
+      "usage": 63
+    },
+    {
+      "name": "F7",
+      "usage": 64
+    },
+    {
+      "name": "F8",
+      "usage": 65
+    },
+    {
+      "name": "F9",
+      "usage": 66
+    },
+    {
+      "name": "F10",
+      "usage": 67
+    },
+    {
+      "name": "F11",
+      "usage": 68
+    },
+    {
+      "name": "F12",
+      "usage": 69
+    },
+    {
+      "name": "Print Screen",
+      "usage": 70
+    },
+    {
+      "name": "Scroll Lock",
+      "usage": 71
+    },
+    {
+      "name": "Pause",
+      "usage": 72
+    },
+    {
+      "name": "Insert",
+      "usage": 73
+    },
+    {
+      "name": "Home",
+      "usage": 74
+    },
+    {
+      "name": "Page Up",
+      "usage": 75
+    },
+    {
+      "name": "Delete",
+      "usage": 76
+    },
+    {
+      "name": "End",
+      "usage": 77
+    },
+    {
+      "name": "Page Down",
+      "usage": 78
+    },
+    {
+      "name": "Right",
+      "usage": 79
+    },
+    {
+      "name": "Left",
+      "usage": 80
+    },
+    {
+      "name": "Down",
+      "usage": 81
+    },
+    {
+      "name": "Up",
+      "usage": 82
+    },
+    {
+      "name": "Num Lock",
+      "usage": 83
+    },
+    {
+      "name": "Num /",
+      "usage": 84
+    },
+    {
+      "name": "Num *",
+      "usage": 85
+    },
+    {
+      "name": "Num -",
+      "usage": 86
+    },
+    {
+      "name": "Num +",
+      "usage": 87
+    },
+    {
+      "name": "Num Enter",
+      "usage": 88
+    },
+    {
+      "name": "Num 1",
+      "usage": 89
+    },
+    {
+      "name": "Num 2",
+      "usage": 90
+    },
+    {
+      "name": "Num 3",
+      "usage": 91
+    },
+    {
+      "name": "Num 4",
+      "usage": 92
+    },
+    {
+      "name": "Num 5",
+      "usage": 93
+    },
+    {
+      "name": "Num 6",
+      "usage": 94
+    },
+    {
+      "name": "Num 7",
+      "usage": 95
+    },
+    {
+      "name": "Num 8",
+      "usage": 96
+    },
+    {
+      "name": "Num 9",
+      "usage": 97
+    },
+    {
+      "name": "Num 0",
+      "usage": 98
+    },
+    {
+      "name": "Num .",
+      "usage": 99
+    },
+    {
+      "name": "\\ (ISO)",
+      "usage": 100
+    },
+    {
+      "name": "Menu",
+      "usage": 101
+    },
+    {
+      "name": "Sleep",
+      "usage": 130
+    },
+    {
+      "name": "Kana/Roma",
+      "usage": 136
+    },
+    {
+      "name": "Left Ctrl",
+      "usage": 224
+    },
+    {
+      "name": "Left Shift",
+      "usage": 225
+    },
+    {
+      "name": "Left Alt",
+      "usage": 226
+    },
+    {
+      "name": "Left Win",
+      "usage": 227
+    },
+    {
+      "name": "Right Ctrl",
+      "usage": 228
+    },
+    {
+      "name": "Right Shift",
+      "usage": 229
+    },
+    {
+      "name": "Right Alt",
+      "usage": 230
+    },
+    {
+      "name": "Right Win",
+      "usage": 231
+    }
+  ],
+  "light_modes": [
+    "off",
+    "static",
+    "breathing",
+    "neon",
+    "color_breathing",
+    "static_dpi",
+    "breathing_dpi",
+    "rainbow_wave",
+    "lightning",
+    "static_mixed",
+    "marquee",
+    "marquee_2"
+  ],
+  "mouse_codes": [
+    {
+      "name": "Mouse Left",
+      "usage": 241
+    },
+    {
+      "name": "Mouse Right",
+      "usage": 242
+    },
+    {
+      "name": "Mouse Middle",
+      "usage": 243
+    },
+    {
+      "name": "Mouse Back",
+      "usage": 244
+    },
+    {
+      "name": "Mouse Forward",
+      "usage": 245
+    }
+  ],
+  "physical_buttons": [
+    {
+      "key": "btn_left",
+      "number": 1,
+      "slot": 0
+    },
+    {
+      "key": "btn_right",
+      "number": 2,
+      "slot": 1
+    },
+    {
+      "key": "btn_wheel",
+      "number": 3,
+      "slot": 2
+    },
+    {
+      "key": "btn_side_front",
+      "number": 4,
+      "slot": 6
+    },
+    {
+      "key": "btn_side_rear",
+      "number": 5,
+      "slot": 7
+    },
+    {
+      "key": "btn_top_front",
+      "number": 6,
+      "slot": 4
+    },
+    {
+      "key": "btn_top_rear",
+      "number": 7,
+      "slot": 5
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+[package]
+name = "x6-hid"
+description = "Transports for the Attack Shark X6: HID (Linux hidraw / Windows) and Bluetooth LE GATT"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["ble"]
+# Bluetooth LE transport (GATT characteristic 0xFEE3 / notifications 0xFEE4).
+ble = ["dep:btleplug", "dep:tokio", "dep:futures", "dep:uuid"]
+
+[dependencies]
+x6-protocol = { path = "../x6-protocol" }
+hidapi = { version = "2.6", default-features = false, features = ["linux-native", "windows-native"] }
+thiserror.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+btleplug = { version = "0.11", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"], optional = true }
+futures = { version = "0.3", optional = true }
+uuid = { version = "1", optional = true }
+
+[[bin]]
+name = "x6ctl"
+path = "src/bin/x6ctl.rs"

@@ -1,0 +1,5 @@
+# Attack Shark X6 - give the logged-in user access to the vendor hidraw nodes.
+# Install:  sudo cp 70-x6-control.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+# 1d57:fa60 = 2.4 GHz receiver, 1d57:fa61 = mouse on USB cable.
+KERNEL=="hidraw*", ATTRS{idVendor}=="1d57", ATTRS{idProduct}=="fa60", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1d57", ATTRS{idProduct}=="fa61", MODE="0660", TAG+="uaccess"

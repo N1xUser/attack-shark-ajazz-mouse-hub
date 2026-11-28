@@ -1,0 +1,213 @@
+{
+  "name": "Default",
+  "dpi": {
+    "stages": [
+      {
+        "enabled": true,
+        "dpi": 800,
+        "color": {
+          "r": 255,
+          "g": 0,
+          "b": 0
+        }
+      },
+      {
+        "enabled": true,
+        "dpi": 1200,
+        "color": {
+          "r": 0,
+          "g": 255,
+          "b": 0
+        }
+      },
+      {
+        "enabled": true,
+        "dpi": 1600,
+        "color": {
+          "r": 0,
+          "g": 0,
+          "b": 255
+        }
+      },
+      {
+        "enabled": true,
+        "dpi": 3200,
+        "color": {
+          "r": 255,
+          "g": 255,
+          "b": 0
+        }
+      },
+      {
+        "enabled": true,
+        "dpi": 5600,
+        "color": {
+          "r": 0,
+          "g": 255,
+          "b": 255
+        }
+      },
+      {
+        "enabled": true,
+        "dpi": 26000,
+        "color": {
+          "r": 255,
+          "g": 0,
+          "b": 255
+        }
+      },
+      {
+        "enabled": false,
+        "dpi": 50,
+        "color": {
+          "r": 255,
+          "g": 64,
+          "b": 0
+        }
+      },
+      {
+        "enabled": false,
+        "dpi": 50,
+        "color": {
+          "r": 255,
+          "g": 255,
+          "b": 255
+        }
+      }
+    ],
+    "current": 1
+  },
+  "polling": "hz1000",
+  "lighting": {
+    "mode": 5,
+    "brightness": 8,
+    "speed": 6,
+    "color": {
+      "r": 0,
+      "g": 255,
+      "b": 0
+    }
+  },
+  "ble_light_mode": 3,
+  "power": {
+    "sleep_half_minutes": 1,
+    "deep_sleep_minutes": 10
+  },
+  "sensor": {
+    "lift_off": 0,
+    "ripple_control": false,
+    "angle_snap": false,
+    "motion_sync": true,
+    "debounce": 4
+  },
+  "buttons": [
+    {
+      "action": {
+        "type": "function",
+        "id": 1
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 2
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 3
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 6
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 7
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 8
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 4
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 5
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 52
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 0
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 0
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 0
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 0
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 0
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 0
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 0
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 12
+      }
+    },
+    {
+      "action": {
+        "type": "function",
+        "id": 11
+      }
+    }
+  ]
+}
