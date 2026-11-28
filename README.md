@@ -1,6 +1,6 @@
-# X6 Control
+# Attack Shark X6 Hub
 
-A Windows and Linux configurator for the **Attack Shark X6** mouse. Adjust DPI, remap buttons, create macros, and configure lighting, sensor options, and sleep timers. Depending on the mouse revision, it supports USB, the 2.4 GHz receiver, and Bluetooth LE.
+An open-source replacement for the official **Attack Shark X6** software on Windows and Linux. The desktop app is called X6 Control. Adjust DPI, remap buttons, create macros, and configure lighting, sensor options, and sleep timers. Depending on the mouse revision, it supports USB, the 2.4 GHz receiver, and Bluetooth LE.
 
 ## Screenshots
 
@@ -74,4 +74,4 @@ cargo run -p x6-hid --bin x6ctl -- default-profile
 
 ## Credits
 
-X6 Control is an independent project for the Attack Shark X6. Its interface effects adapt components by David Haz. [React Bits](https://github.com/DavidHDev/react-bits) · [License notice](docs/react-bits-license.md)
+Attack Shark X6 Hub is an independent project. Its interface effects adapt components by David Haz. [React Bits](https://github.com/DavidHDev/react-bits) · [License notice](docs/react-bits-license.md)
