@@ -94,6 +94,7 @@ Consequences:
 
 - The original software pads some reports (56 bytes for 0x04, 15 for 0x05, and 10 for 0x0C). The payload and checksum fit exactly in the descriptor size, independently confirming the layouts in §5.
 - This app sends the exact descriptor size with `packets::wire_bytes`. On Windows, hidapi pads the report to `FeatureReportByteLength`.
+- [OBS, Windows, receiver] The receiver transiently STALLs feature requests: the first SET_FEATURE after a GET_FEATURE fails with `ERROR_GEN_FAILURE` (os error 31, "A device attached to the system is not functioning"), and a retry 50 ms later succeeds (40/40 in testing). `x6-hid` retries stalled requests up to 5 times.
 - The firmware descriptor exposes report IDs 0x07, 0x0A, 0x0B, 0x10, 0xA0, and 0x22–0x2E. The original X6 software does not use these feature reports. The 0x22–0x2E range may be an extended variant: 0x25 resembles 0x05 and 0x26 resembles 0x06 [INF]. See §12 for support status.
 
 ---

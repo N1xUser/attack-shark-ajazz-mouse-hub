@@ -109,6 +109,36 @@ pub fn discover(api: &HidApi) -> Vec<Candidate> {
     out
 }
 
+/// OS error for a STALLed USB control transfer: `ERROR_GEN_FAILURE` on
+/// Windows, `EPIPE` on Linux hidraw.
+#[cfg(windows)]
+const OS_ERROR_STALL: i32 = 31;
+#[cfg(not(windows))]
+const OS_ERROR_STALL: i32 = 32;
+const STALL_ATTEMPTS: u32 = 5;
+const STALL_BACKOFF: Duration = Duration::from_millis(50);
+
+fn is_stall(e: &hidapi::HidError) -> bool {
+    matches!(e, hidapi::HidError::IoError { error } if error.raw_os_error() == Some(OS_ERROR_STALL))
+}
+
+/// The 2.4 GHz receiver transiently STALLs feature requests (observed on
+/// Windows: the first SET_FEATURE after a GET_FEATURE fails with os error 31,
+/// an immediate retry succeeds). Retry such stalls a few times.
+fn retry_stall<T>(mut op: impl FnMut() -> hidapi::HidResult<T>) -> hidapi::HidResult<T> {
+    let mut attempt = 1;
+    loop {
+        match op() {
+            Err(e) if is_stall(&e) && attempt < STALL_ATTEMPTS => {
+                log::debug!("feature request stalled (attempt {attempt}), retrying");
+                attempt += 1;
+                thread::sleep(STALL_BACKOFF);
+            }
+            r => return r,
+        }
+    }
+}
+
 #[derive(Default)]
 struct AckState {
     /// (report id, ok) of the last ACK received.
@@ -157,14 +187,16 @@ impl HidDevice {
         check_writable(bytes[0])?;
         let bytes = packets::wire_bytes(bytes);
         log::debug!("SET_FEATURE {:02x?}", bytes);
-        self.feature.lock().unwrap().send_feature_report(&bytes)?;
+        let dev = self.feature.lock().unwrap();
+        retry_stall(|| dev.send_feature_report(&bytes))?;
         Ok(())
     }
 
     fn get(&self, report_id: u8, len: usize) -> Result<Vec<u8>> {
         let mut buf = vec![0u8; len];
         buf[0] = report_id;
-        let n = self.feature.lock().unwrap().get_feature_report(&mut buf)?;
+        let dev = self.feature.lock().unwrap();
+        let n = retry_stall(|| dev.get_feature_report(&mut buf))?;
         buf.truncate(n);
         log::debug!("GET_FEATURE {:02x?}", buf);
         Ok(buf)
