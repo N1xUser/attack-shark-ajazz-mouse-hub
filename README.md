@@ -1,6 +1,6 @@
 # Attack Shark Mouse Hub
 
-![Attack Shark Mouse Hub banner with a white gaming mouse and cyan lighting](docs/banner.jpg)
+![Attack Shark Mouse Hub interface](docs/menu.png)
 
 An open-source replacement for the official **Attack Shark** desktop software on Windows and Linux. Supports **Attack Shark X6**, **X11**, **X1**, **X11 Pro**, and **X11 SE** over USB cable, the 2.4 GHz receiver, and Bluetooth LE.
 
@@ -69,7 +69,7 @@ For BLE, connect the mouse from the system Bluetooth settings. The backend uses 
   - `actions.rs`, `events.rs`, `keys.rs`: Firmware action table, status report `0x03` parser, and HID key codes.
 - `crates/x6-hid`: Cross-platform HID (`hidapi` / `linux-native` hidraw / Windows HID) and BLE (`btleplug` GATT `0xFEE3`/`0xFEE4`) transport, plus the `x6ctl` CLI (`--model x6|x11|x1|x11pro|x11se`).
 - `src-tauri`: Tauri v2 desktop backend, background hotplug thread, profile persistence (`profiles.json`), and IPC commands (`get_catalog`, `get_status`, `set_model`, `apply_profile`, `reset_device`, `read_from_device`, `fix_permissions`, `preview_packets`).
-- Reverse engineering records are stored in `reasrch/rae_01_overview.md`, `reasrch/rae_02_connection.md`, `reasrch/rae_03_protocol.md`, and `reasrch/rae_04_linux_and_oss.md`. See also [technical.md](technical.md) and [ui/README.md](ui/README.md).
+- Reverse engineering records are stored in `research/rae_01_overview.md`, `research/rae_02_connection.md`, `research/rae_03_protocol.md`, and `research/rae_04_linux_and_oss.md`. See also [technical.md](technical.md) and [ui/README.md](ui/README.md).
 
 ## Development and Diagnostics
 
