@@ -39,7 +39,6 @@ pub struct DpiSettings {
     pub current: u8,
 }
 
-/// Report rate. The original UI labels these Power Saving / Office / Gaming / E-sports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PollingRate {
@@ -47,35 +46,83 @@ pub enum PollingRate {
     Hz250,
     Hz500,
     Hz1000,
+    Hz2000,
+    Hz4000,
+    Hz8000,
 }
 
 impl PollingRate {
+    pub fn hz(self) -> u16 {
+        match self {
+            Self::Hz125 => 125,
+            Self::Hz250 => 250,
+            Self::Hz500 => 500,
+            Self::Hz1000 => 1000,
+            Self::Hz2000 => 2000,
+            Self::Hz4000 => 4000,
+            Self::Hz8000 => 8000,
+        }
+    }
+
     pub fn index(self) -> u8 {
         match self {
             Self::Hz125 => 0,
             Self::Hz250 => 1,
             Self::Hz500 => 2,
             Self::Hz1000 => 3,
+            Self::Hz2000 => 4,
+            Self::Hz4000 => 5,
+            Self::Hz8000 => 6,
         }
     }
+
     pub fn from_index(i: u8) -> Option<Self> {
         Some(match i {
             0 => Self::Hz125,
             1 => Self::Hz250,
             2 => Self::Hz500,
             3 => Self::Hz1000,
+            4 => Self::Hz2000,
+            5 => Self::Hz4000,
+            6 => Self::Hz8000,
             _ => return None,
         })
     }
-    /// Report interval in milliseconds, which is what goes on the wire.
+
     pub fn interval_ms(self) -> u8 {
         match self {
             Self::Hz125 => 8,
             Self::Hz250 => 4,
             Self::Hz500 => 2,
-            Self::Hz1000 => 1,
+            Self::Hz1000 | Self::Hz2000 | Self::Hz4000 | Self::Hz8000 => 1,
         }
     }
+
+    pub fn royuan_code(self) -> u8 {
+        match self {
+            Self::Hz125 => 8,
+            Self::Hz250 => 4,
+            Self::Hz500 => 2,
+            Self::Hz1000 => 1,
+            Self::Hz2000 => 0x84,
+            Self::Hz4000 => 0x82,
+            Self::Hz8000 => 0x81,
+        }
+    }
+
+    pub fn from_royuan_code(code: u8) -> Option<Self> {
+        Some(match code {
+            8 => Self::Hz125,
+            4 => Self::Hz250,
+            2 => Self::Hz500,
+            1 => Self::Hz1000,
+            0x84 => Self::Hz2000,
+            0x82 => Self::Hz4000,
+            0x81 => Self::Hz8000,
+            _ => return None,
+        })
+    }
+
     pub fn from_interval_ms(ms: u16) -> Option<Self> {
         Some(match ms {
             8 => Self::Hz125,

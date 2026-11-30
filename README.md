@@ -13,6 +13,9 @@ An open-source replacement for the official **Attack Shark** desktop software on
 | **Attack Shark X1** | PAW3395 Pro | 50-40,000 (50 / 100 split) | `1D57:2111` | `1D57:FA60` | `045E:00B1` | `0xB1` |
 | **Attack Shark X11 Pro** | PAW3311 | 50-24,000 (PAW3311 table) | `1D57:211D` | `1D57:FA60` | `045E:00BE` | `0xBE` |
 | **Attack Shark X11 SE** | PAW3311 | 50-24,000 (PAW3311 table) | `1D57:2125` | `1D57:FA60` | `045E:0007` | `0x07` |
+| **Ajazz AJ159 / AJ159P** | PAW3395 | 50-26,000 (step 50) | `248A:5C2E` / `5D2E` / `5E2E` / `5B2E` | `248A:5C2F` / `249A:5C2F` / `248A:5B2F` | - | CompX `MI_02` |
+| **Ajazz AJ159 PRO** | PAW3395 (8K) | 50-32,000 (step 50, up to 8000 Hz) | `3151:4026` | `3151:5008` | - | Royuan `0xFFFF:0x0002` |
+| **Ajazz AJ159 APEX** | PAW3950 (8K) | 50-42,000 (step 50, up to 8000 Hz) | `3151:4026` | `3151:5008` | - | Royuan `0xFFFF:0x0002` |
 
 Wired USB connections detect the model immediately from the USB PID. Over the shared `1D57:FA60` 2.4 GHz receiver, the app detects the active mouse from the `device_id` byte in Input Report `0x03`, and also provides a manual model selector in the title bar.
 

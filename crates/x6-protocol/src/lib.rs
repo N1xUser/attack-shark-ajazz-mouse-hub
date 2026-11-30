@@ -14,7 +14,10 @@ pub mod profile;
 
 pub use actions::{ActionInfo, ButtonAction, ACTION_CATALOG};
 pub use events::DeviceEvent;
-pub use model::{DpiEncoding, ModelSpec, MouseModel, MODEL_SPECS};
+pub use model::{
+    DpiEncoding, ModelSpec, MouseModel, ProtocolFamily, MODEL_SPECS, USAGE_PAGE_ROYUAN, USAGE_ROYUAN,
+    VENDOR_ID_COMPX_A, VENDOR_ID_COMPX_B, VENDOR_ID_ROYUAN,
+};
 pub use packets::{Packet, Section};
 pub use profile::*;
 

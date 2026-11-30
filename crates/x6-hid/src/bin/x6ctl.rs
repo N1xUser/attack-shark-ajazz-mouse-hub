@@ -14,7 +14,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use x6_hid::{discover, hidapi::HidApi, Device, X6HidDevice};
-use x6_protocol::{packets, MouseModel, Profile, MODEL_SPECS, VENDOR_ID};
+use x6_protocol::{packets, MouseModel, Profile, MODEL_SPECS};
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect::<Vec<_>>().join(" ")
@@ -74,7 +74,7 @@ fn run(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
         Some("list") => {
             let api = HidApi::new().map_err(|e| e.to_string())?;
-            for d in api.device_list().filter(|d| d.vendor_id() == VENDOR_ID) {
+            for d in api.device_list().filter(|d| MouseModel::is_supported_vendor(d.vendor_id())) {
                 println!(
                     "{:04x}:{:04x} iface={} usage_page=0x{:04x} usage=0x{:04x} {}",
                     d.vendor_id(),

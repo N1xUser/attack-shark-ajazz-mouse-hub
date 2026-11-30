@@ -18,7 +18,7 @@
 use serde::Serialize;
 
 use crate::actions::ButtonAction;
-use crate::model::{paw3311_decode_stage, paw3311_encode_stage, DpiEncoding, MouseModel};
+use crate::model::{paw3311_decode_stage, paw3311_encode_stage, DpiEncoding, MouseModel, ProtocolFamily};
 use crate::profile::{Macro, PollingRate, Profile, Rgb};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -46,17 +46,12 @@ impl Packet {
     }
 }
 
-/// Report ids this software is allowed to SET. Everything else is refused by
-/// the transport: 0x10 enters the bootloader and 0x0B unpairs the receiver
-/// (community findings), the rest are undocumented.
-pub const WRITABLE_REPORTS: [u8; 7] = [0x04, 0x05, 0x06, 0x08, 0x09, 0x0C, READ_REQUEST_ID];
-/// Report used for the read-back handshake.
+pub const WRITABLE_REPORTS: [u8; 8] = [0x00, 0x04, 0x05, 0x06, 0x08, 0x09, 0x0C, READ_REQUEST_ID];
 pub const READ_REQUEST_ID: u8 = 0xA0;
 
-/// Feature report sizes (report id included) declared by the device's HID
-/// report descriptor (read from the 2.4 GHz receiver, collection 0x0B).
 pub const fn descriptor_len(report_id: u8) -> Option<usize> {
     Some(match report_id {
+        0x00 => 65,
         0x04 => 52,
         0x05 => 13,
         0x06 => 9,
@@ -71,9 +66,16 @@ pub const fn descriptor_len(report_id: u8) -> Option<usize> {
     })
 }
 
-/// Bytes to put on the wire: the logical report trimmed or zero-padded to
-/// the size declared in the HID descriptor.
 pub fn wire_bytes(bytes: &[u8]) -> Vec<u8> {
+    if bytes.is_empty() {
+        return Vec::new();
+    }
+    if bytes[0] == 0x00 && bytes.len() == 65 {
+        return bytes.to_vec();
+    }
+    if bytes[0] == 0x05 && bytes.len() == 64 {
+        return bytes.to_vec();
+    }
     let mut v = bytes.to_vec();
     if let Some(n) = descriptor_len(bytes[0]) {
         v.resize(n, 0);
@@ -171,6 +173,9 @@ pub fn dpi_for(p: &Profile, model: MouseModel) -> Packet {
             b[6] = over_12k;
             b[7] = over_12k;
             b[49] = 0x02;
+        }
+        DpiEncoding::DirectU16Le { .. } => {
+            return royuan_option1(p, model);
         }
     }
 
@@ -298,21 +303,156 @@ pub fn macro_chunks(report: &Packet, wireless: bool) -> Vec<Vec<u8>> {
         .collect()
 }
 
+fn royuan_bit7_checksum(payload: &mut [u8]) {
+    let s: u8 = payload[..7].iter().fold(0u8, |acc, &x| acc.wrapping_add(x));
+    payload[7] = 255u8.wrapping_sub(s);
+}
+
+fn royuan_wrap(payload: [u8; 64], section: Section) -> Packet {
+    let mut b = vec![0u8; 65];
+    b[0] = 0x00;
+    b[1..65].copy_from_slice(&payload);
+    Packet { section, bytes: b }
+}
+
+pub fn royuan_option1(p: &Profile, model: MouseModel) -> Packet {
+    let mut u = [0u8; 64];
+    let enabled_count = p.dpi.stages.iter().filter(|s| s.enabled).count().clamp(1, 8) as u8;
+    u[0] = 0x54;
+    u[1] = 0x00;
+    u[2] = p.dpi.current.min(7);
+    u[3] = enabled_count;
+    let max_dpi = model.spec().dpi_max;
+    for (i, st) in p.dpi.stages.iter().enumerate() {
+        let d = st.dpi.clamp(50, max_dpi);
+        let le = d.to_le_bytes();
+        u[8 + 2 * i] = le[0];
+        u[8 + 2 * i + 1] = le[1];
+        u[40 + 3 * i] = st.color.r;
+        u[40 + 3 * i + 1] = st.color.g;
+        u[40 + 3 * i + 2] = st.color.b;
+    }
+    royuan_bit7_checksum(&mut u);
+    royuan_wrap(u, Section::Dpi)
+}
+
+pub fn royuan_option0(p: &Profile) -> Packet {
+    let mut u = [0u8; 64];
+    u[0] = 0x53;
+    u[8] = 0x00;
+    u[9] = p.polling.royuan_code();
+    u[10] = p.sensor.debounce.clamp(2, 20);
+    let mut flags: u16 = 0;
+    if p.lighting.mode == 0 {
+        flags |= 1 << 0;
+        flags |= 1 << 1;
+    }
+    if p.sensor.motion_sync {
+        flags |= 1 << 2;
+    }
+    let fl = flags.to_le_bytes();
+    u[12] = fl[0];
+    u[13] = fl[1];
+    u[14] = 1;
+    u[15] = 10;
+    u[16] = 10;
+    u[24] = p.lighting.mode.min(9);
+    u[25] = p.lighting.speed.clamp(1, 8);
+    u[26] = p.lighting.brightness.clamp(1, 8);
+    u[28] = p.lighting.color.r;
+    u[29] = p.lighting.color.g;
+    u[30] = p.lighting.color.b;
+    let sleep_s = (p.power.sleep_half_minutes as u16) * 30;
+    let deep_s = (p.power.deep_sleep_minutes as u16) * 60;
+    u[40..42].copy_from_slice(&sleep_s.to_le_bytes());
+    u[42..44].copy_from_slice(&deep_s.to_le_bytes());
+    u[44..46].copy_from_slice(&sleep_s.to_le_bytes());
+    u[46..48].copy_from_slice(&deep_s.to_le_bytes());
+    u[50] = 100;
+    u[51] = 100;
+    u[52] = p.sensor.lift_off.min(1);
+    u[53] = p.sensor.angle_snap as u8;
+    royuan_bit7_checksum(&mut u);
+    royuan_wrap(u, Section::Lighting)
+}
+
+pub fn royuan_polling(p: &Profile) -> Packet {
+    let mut u = [0u8; 64];
+    u[0] = 0x04;
+    u[1] = 0x00;
+    u[2] = p.polling.royuan_code();
+    royuan_bit7_checksum(&mut u);
+    royuan_wrap(u, Section::Polling)
+}
+
+pub fn compx_polling(p: &Profile) -> Packet {
+    let mut b = vec![0u8; 64];
+    b[0] = 0x05;
+    b[1] = 0x01;
+    b[2] = 0x00;
+    b[3] = 0x01;
+    b[4] = p.polling.interval_ms();
+    Packet { section: Section::Polling, bytes: b }
+}
+
+pub fn compx_dpi(p: &Profile) -> Packet {
+    let mut b = vec![0u8; 64];
+    b[0] = 0x05;
+    b[1] = 0x04;
+    b[2] = p.dpi.current.min(5);
+    let enabled_count = p.dpi.stages.iter().take(6).filter(|s| s.enabled).count().clamp(1, 6) as u8;
+    b[3] = enabled_count;
+    for (i, st) in p.dpi.stages.iter().take(6).enumerate() {
+        let d = st.dpi.clamp(50, 26_000).to_le_bytes();
+        b[4 + 5 * i] = d[0];
+        b[5 + 5 * i] = d[1];
+        b[6 + 5 * i] = st.color.r;
+        b[7 + 5 * i] = st.color.g;
+        b[8 + 5 * i] = st.color.b;
+    }
+    Packet { section: Section::Dpi, bytes: b }
+}
+
+pub fn compx_lighting(p: &Profile) -> Packet {
+    let mut b = vec![0u8; 64];
+    b[0] = 0x05;
+    b[1] = 0x05;
+    b[2] = p.lighting.mode.min(5);
+    b[3] = 0x06;
+    b[4] = p.lighting.brightness.clamp(1, 8);
+    b[5] = p.lighting.speed.clamp(1, 8);
+    b[6] = p.lighting.color.r;
+    b[7] = p.lighting.color.g;
+    b[8] = p.lighting.color.b;
+    b[9] = p.sensor.debounce.clamp(2, 25);
+    Packet { section: Section::Lighting, bytes: b }
+}
+
 pub fn full_profile(p: &Profile, with_profile_select: bool) -> Vec<Packet> {
     full_profile_for(p, MouseModel::X6, with_profile_select)
 }
 
 pub fn full_profile_for(p: &Profile, model: MouseModel, with_profile_select: bool) -> Vec<Packet> {
-    let mut v = Vec::new();
-    if with_profile_select {
-        v.push(profile_select());
+    match model.protocol() {
+        ProtocolFamily::AttackShark => {
+            let mut v = Vec::new();
+            if with_profile_select {
+                v.push(profile_select());
+            }
+            v.push(dpi_for(p, model));
+            v.push(lighting(p));
+            v.push(polling(p));
+            v.push(key_map(p));
+            v.extend(macros(p));
+            v
+        }
+        ProtocolFamily::RoyuanPan1080 => {
+            vec![royuan_option1(p, model), royuan_option0(p), royuan_polling(p)]
+        }
+        ProtocolFamily::CompxAjazz => {
+            vec![compx_dpi(p), compx_polling(p), compx_lighting(p)]
+        }
     }
-    v.push(dpi_for(p, model));
-    v.push(lighting(p));
-    v.push(polling(p));
-    v.push(key_map(p));
-    v.extend(macros(p));
-    v
 }
 
 pub fn macros(p: &Profile) -> Vec<Packet> {
@@ -329,26 +469,56 @@ pub fn diff(old: &Profile, new: &Profile) -> Vec<Packet> {
 }
 
 pub fn diff_for(old: &Profile, new: &Profile, model: MouseModel) -> Vec<Packet> {
-    let mut v = Vec::new();
-    if dpi_for(old, model).bytes != dpi_for(new, model).bytes {
-        v.push(dpi_for(new, model));
-    }
-    if lighting(old).bytes != lighting(new).bytes {
-        v.push(lighting(new));
-    }
-    if old.polling != new.polling {
-        v.push(polling(new));
-    }
-    if key_map(old).bytes != key_map(new).bytes {
-        v.push(key_map(new));
-    }
-    for m in macros(new) {
-        let Section::Macro(slot) = m.section else { continue };
-        if old.buttons.get(slot as usize) != new.buttons.get(slot as usize) {
-            v.push(m);
+    match model.protocol() {
+        ProtocolFamily::AttackShark => {
+            let mut v = Vec::new();
+            if dpi_for(old, model).bytes != dpi_for(new, model).bytes {
+                v.push(dpi_for(new, model));
+            }
+            if lighting(old).bytes != lighting(new).bytes {
+                v.push(lighting(new));
+            }
+            if old.polling != new.polling {
+                v.push(polling(new));
+            }
+            if key_map(old).bytes != key_map(new).bytes {
+                v.push(key_map(new));
+            }
+            for m in macros(new) {
+                let Section::Macro(slot) = m.section else { continue };
+                if old.buttons.get(slot as usize) != new.buttons.get(slot as usize) {
+                    v.push(m);
+                }
+            }
+            v
+        }
+        ProtocolFamily::RoyuanPan1080 => {
+            let mut v = Vec::new();
+            if royuan_option1(old, model).bytes != royuan_option1(new, model).bytes {
+                v.push(royuan_option1(new, model));
+            }
+            if royuan_option0(old).bytes != royuan_option0(new).bytes {
+                v.push(royuan_option0(new));
+            }
+            if old.polling != new.polling {
+                v.push(royuan_polling(new));
+            }
+            v
+        }
+        ProtocolFamily::CompxAjazz => {
+            let mut v = Vec::new();
+            if compx_dpi(old).bytes != compx_dpi(new).bytes {
+                v.push(compx_dpi(new));
+            }
+            if old.polling != new.polling {
+                v.push(compx_polling(new));
+            }
+            if compx_lighting(old).bytes != compx_lighting(new).bytes {
+                v.push(compx_lighting(new));
+            }
+            v
         }
     }
-    v
 }
 
 // ------------------------------------------------------------------ read-back (experimental)
@@ -424,6 +594,9 @@ pub fn decode_dpi_for(b: &[u8], p: &mut Profile, model: MouseModel) -> Result<()
                 st.dpi = paw3311_decode_stage(b[8 + i], b[16 + i], over, max_dpi);
                 st.color = Rgb::new(b[25 + 3 * i], b[26 + 3 * i], b[27 + 3 * i]);
             }
+        }
+        DpiEncoding::DirectU16Le { .. } => {
+            return Err(DecodeError::Shape(0x04));
         }
     }
     p.dpi.current = b[24].saturating_sub(1).min(7);
@@ -679,5 +852,44 @@ mod tests {
         assert_eq!(MouseModel::from_device_id(0x07), Some(MouseModel::X11Se));
         assert_eq!(MouseModel::from_device_id(0x85), Some(MouseModel::X6));
         assert_eq!(MouseModel::from_device_id(0x10), Some(MouseModel::X6));
+        assert_eq!(MouseModel::from_usb(0x3151, 0x4026, Some("AJ159 APEX")), Some((MouseModel::Aj159Apex, false)));
+        assert_eq!(MouseModel::from_usb(0x3151, 0x5008, Some("AJ159 PRO")), Some((MouseModel::Aj159Pro, true)));
+        assert_eq!(MouseModel::from_usb(0x248A, 0x5C2E, None), Some((MouseModel::Aj159, false)));
+        assert_eq!(MouseModel::from_usb(0x249A, 0x5C2F, None), Some((MouseModel::Aj159, true)));
+    }
+
+    #[test]
+    fn aj159_apex_royuan_packets() {
+        let mut p = MouseModel::Aj159Apex.default_profile();
+        p.dpi.stages[0].dpi = 800;
+        p.dpi.stages[1].dpi = 42_000;
+        p.polling = PollingRate::Hz8000;
+        p.sensor.lift_off = 1;
+        p.sensor.angle_snap = true;
+        p.sensor.motion_sync = true;
+        p.validate_for(MouseModel::Aj159Apex).unwrap();
+
+        let pkts = full_profile_for(&p, MouseModel::Aj159Apex, true);
+        assert_eq!(pkts.len(), 3);
+        let opt1 = &pkts[0].bytes;
+        assert_eq!(opt1.len(), 65);
+        assert_eq!(opt1[0], 0x00);
+        assert_eq!(opt1[1], 0x54);
+        assert_eq!(u16::from_le_bytes([opt1[9], opt1[10]]), 800);
+        assert_eq!(u16::from_le_bytes([opt1[11], opt1[12]]), 42_000);
+        let sum1: u8 = opt1[1..8].iter().fold(0u8, |a, &x| a.wrapping_add(x));
+        assert_eq!(opt1[8], 255u8.wrapping_sub(sum1));
+
+        let opt0 = &pkts[1].bytes;
+        assert_eq!(opt0.len(), 65);
+        assert_eq!(opt0[1], 0x53);
+        assert_eq!(opt0[10], 0x81);
+        assert_eq!(opt0[53], 1);
+        assert_eq!(opt0[54], 1);
+
+        let poll = &pkts[2].bytes;
+        assert_eq!(poll[1], 0x04);
+        assert_eq!(poll[3], 0x81);
+        assert_eq!(wire_bytes(poll).len(), 65);
     }
 }

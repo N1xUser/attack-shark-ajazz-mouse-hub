@@ -17,20 +17,21 @@ use std::time::{Duration, Instant};
 use hidapi::{DeviceInfo, HidApi};
 use serde::Serialize;
 use x6_protocol::packets::{self, Packet, Section};
-use x6_protocol::{DeviceEvent, MouseModel, Profile, PID_DONGLE, USAGE_PAGE_FEATURE, USAGE_PAGE_MONITOR, VENDOR_ID};
+use x6_protocol::{
+    DeviceEvent, MouseModel, Profile, PID_DONGLE, USAGE_PAGE_FEATURE, USAGE_PAGE_MONITOR, USAGE_PAGE_ROYUAN,
+    USAGE_ROYUAN, VENDOR_ID, VENDOR_ID_COMPX_A, VENDOR_ID_COMPX_B, VENDOR_ID_ROYUAN,
+};
 
 use crate::{check_writable, Callback, Error, Link, MonitorMsg, Result};
 
-impl Link {
-    fn from_pid(pid: u16) -> Option<Self> {
+fn classify_usb(vid: u16, pid: u16, product: Option<&str>) -> Option<(Link, Option<MouseModel>)> {
+    if vid == VENDOR_ID {
         if pid == PID_DONGLE {
-            Some(Self::Dongle)
-        } else if MouseModel::is_wired_pid(pid) {
-            Some(Self::Wired)
-        } else {
-            None
+            return Some((Link::Dongle, None));
         }
+        return MouseModel::from_wired_pid(pid).map(|m| (Link::Wired, Some(m)));
     }
+    MouseModel::from_usb(vid, pid, product).map(|(m, wireless)| (if wireless { Link::Dongle } else { Link::Wired }, Some(m)))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -76,31 +77,52 @@ fn is_standard_page(page: u16) -> bool {
     matches!(page, 0x01 | 0x07 | 0x08 | 0x09 | 0x0C)
 }
 
-/// Enumerate supported USB devices. Wired entries come first.
 pub fn discover(api: &HidApi) -> Vec<Candidate> {
-    let mut by_pid: Vec<(u16, Vec<&DeviceInfo>)> = Vec::new();
-    for d in api.device_list().filter(|d| d.vendor_id() == VENDOR_ID) {
-        if Link::from_pid(d.product_id()).is_none() {
+    let mut by_dev: Vec<((u16, u16), Vec<&DeviceInfo>)> = Vec::new();
+    for d in api.device_list().filter(|d| MouseModel::is_supported_vendor(d.vendor_id())) {
+        if classify_usb(d.vendor_id(), d.product_id(), d.product_string()).is_none() {
             continue;
         }
-        match by_pid.iter_mut().find(|(p, _)| *p == d.product_id()) {
+        let key = (d.vendor_id(), d.product_id());
+        match by_dev.iter_mut().find(|(k, _)| *k == key) {
             Some((_, v)) => v.push(d),
-            None => by_pid.push((d.product_id(), vec![d])),
+            None => by_dev.push((key, vec![d])),
         }
     }
 
     let mut out = Vec::new();
-    for (pid, ifaces) in by_pid {
-        let feature = ifaces.iter().find(|d| d.usage_page() == USAGE_PAGE_FEATURE).or_else(|| {
-            ifaces.iter().find(|d| !is_standard_page(d.usage_page()) && d.usage_page() != USAGE_PAGE_MONITOR)
-        });
+    for ((vid, pid), ifaces) in by_dev {
+        let feature = if vid == VENDOR_ID_ROYUAN {
+            ifaces
+                .iter()
+                .find(|d| d.usage_page() == USAGE_PAGE_ROYUAN && d.usage() == USAGE_ROYUAN)
+                .or_else(|| ifaces.iter().find(|d| d.interface_number() == 2 && !is_standard_page(d.usage_page())))
+                .or_else(|| ifaces.iter().find(|d| d.usage_page() == USAGE_PAGE_ROYUAN))
+        } else if vid == VENDOR_ID_COMPX_A || vid == VENDOR_ID_COMPX_B {
+            ifaces
+                .iter()
+                .find(|d| d.interface_number() == 2 && !is_standard_page(d.usage_page()))
+                .or_else(|| ifaces.iter().find(|d| d.usage_page() >= 0xFF00))
+                .or_else(|| ifaces.iter().find(|d| d.interface_number() == 2))
+        } else {
+            ifaces
+                .iter()
+                .find(|d| d.usage_page() == USAGE_PAGE_FEATURE)
+                .or_else(|| ifaces.iter().find(|d| !is_standard_page(d.usage_page()) && d.usage_page() != USAGE_PAGE_MONITOR))
+        };
         let Some(feature) = feature else { continue };
-        let monitor = ifaces.iter().find(|d| d.usage_page() == USAGE_PAGE_MONITOR);
+        let monitor = if vid == VENDOR_ID {
+            ifaces.iter().find(|d| d.usage_page() == USAGE_PAGE_MONITOR)
+        } else {
+            None
+        };
+        let product = feature.product_string().map(str::to_owned);
+        let Some((link, model)) = classify_usb(vid, pid, product.as_deref()) else { continue };
         out.push(Candidate {
-            link: Link::from_pid(pid).unwrap(),
+            link,
             product_id: pid,
-            model: MouseModel::from_wired_pid(pid),
-            product: feature.product_string().map(str::to_owned),
+            model,
+            product,
             serial: feature.serial_number().map(str::to_owned),
             path: feature.path().to_string_lossy().into_owned(),
             feature_path: feature.path().to_owned(),

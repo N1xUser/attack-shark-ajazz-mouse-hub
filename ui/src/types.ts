@@ -1,8 +1,9 @@
 export interface Rgb { r: number; g: number; b: number }
 export interface DpiStage { enabled: boolean; dpi: number; color: Rgb }
-export type PollingRate = "hz125" | "hz250" | "hz500" | "hz1000";
+export type PollingRate = "hz125" | "hz250" | "hz500" | "hz1000" | "hz2000" | "hz4000" | "hz8000";
 export type Link = "wired" | "dongle" | "ble";
-export type MouseModel = "x6" | "x11" | "x1" | "x11_pro" | "x11_se";
+export type MouseModel = "x6" | "x11" | "x1" | "x11_pro" | "x11_se" | "aj159" | "aj159_pro" | "aj159_apex";
+export type ProtocolFamily = "attack_shark" | "royuan_pan1080" | "compx_ajazz";
 
 export interface PhysicalButton {
   number: number;
@@ -12,6 +13,7 @@ export interface PhysicalButton {
 
 export interface ModelSpec {
   id: MouseModel;
+  protocol: ProtocolFamily;
   name: string;
   short_name: string;
   sensor: string;
@@ -20,9 +22,12 @@ export interface ModelSpec {
   dpi_step_low: number;
   dpi_split: number;
   dpi_step_high: number;
+  max_polling_hz: number;
   has_lod: boolean;
   has_motion_sync: boolean;
+  vendor_ids: number[];
   wired_pids: number[];
+  dongle_pids: number[];
   ble_pids: number[];
   device_ids: number[];
   physical_buttons: PhysicalButton[];

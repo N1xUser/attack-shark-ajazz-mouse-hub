@@ -833,6 +833,9 @@
         16,
         133
       ],
+      "dongle_pids": [
+        64096
+      ],
       "dpi_max": 26000,
       "dpi_min": 50,
       "dpi_split": 26000,
@@ -841,6 +844,7 @@
       "has_lod": true,
       "has_motion_sync": true,
       "id": "x6",
+      "max_polling_hz": 1000,
       "name": "Attack Shark X6",
       "physical_buttons": [
         {
@@ -879,8 +883,12 @@
           "slot": 5
         }
       ],
+      "protocol": "attack_shark",
       "sensor": "PAW3395",
       "short_name": "X6",
+      "vendor_ids": [
+        7511
+      ],
       "wired_pids": [
         64097,
         8277
@@ -893,6 +901,9 @@
       "device_ids": [
         85
       ],
+      "dongle_pids": [
+        64096
+      ],
       "dpi_max": 22000,
       "dpi_min": 50,
       "dpi_split": 10000,
@@ -901,6 +912,7 @@
       "has_lod": false,
       "has_motion_sync": false,
       "id": "x11",
+      "max_polling_hz": 1000,
       "name": "Attack Shark X11",
       "physical_buttons": [
         {
@@ -929,8 +941,12 @@
           "slot": 7
         }
       ],
+      "protocol": "attack_shark",
       "sensor": "PAW3311",
       "short_name": "X11",
+      "vendor_ids": [
+        7511
+      ],
       "wired_pids": [
         64085
       ]
@@ -942,6 +958,9 @@
       "device_ids": [
         177
       ],
+      "dongle_pids": [
+        64096
+      ],
       "dpi_max": 40000,
       "dpi_min": 50,
       "dpi_split": 26000,
@@ -950,6 +969,7 @@
       "has_lod": true,
       "has_motion_sync": true,
       "id": "x1",
+      "max_polling_hz": 1000,
       "name": "Attack Shark X1",
       "physical_buttons": [
         {
@@ -983,8 +1003,12 @@
           "slot": 3
         }
       ],
+      "protocol": "attack_shark",
       "sensor": "PAW3395 Pro",
       "short_name": "X1",
+      "vendor_ids": [
+        7511
+      ],
       "wired_pids": [
         8465
       ]
@@ -996,6 +1020,9 @@
       "device_ids": [
         190
       ],
+      "dongle_pids": [
+        64096
+      ],
       "dpi_max": 24000,
       "dpi_min": 50,
       "dpi_split": 10000,
@@ -1004,6 +1031,7 @@
       "has_lod": false,
       "has_motion_sync": false,
       "id": "x11_pro",
+      "max_polling_hz": 1000,
       "name": "Attack Shark X11 Pro",
       "physical_buttons": [
         {
@@ -1032,8 +1060,12 @@
           "slot": 7
         }
       ],
+      "protocol": "attack_shark",
       "sensor": "PAW3311",
       "short_name": "X11 Pro",
+      "vendor_ids": [
+        7511
+      ],
       "wired_pids": [
         8477
       ]
@@ -1045,6 +1077,9 @@
       "device_ids": [
         7
       ],
+      "dongle_pids": [
+        64096
+      ],
       "dpi_max": 24000,
       "dpi_min": 50,
       "dpi_split": 10000,
@@ -1053,6 +1088,7 @@
       "has_lod": false,
       "has_motion_sync": false,
       "id": "x11_se",
+      "max_polling_hz": 1000,
       "name": "Attack Shark X11 SE",
       "physical_buttons": [
         {
@@ -1081,10 +1117,183 @@
           "slot": 7
         }
       ],
+      "protocol": "attack_shark",
       "sensor": "PAW3311",
       "short_name": "X11 SE",
+      "vendor_ids": [
+        7511
+      ],
       "wired_pids": [
         8485
+      ]
+    },
+    {
+      "ble_pids": [],
+      "device_ids": [],
+      "dongle_pids": [
+        23599,
+        23343
+      ],
+      "dpi_max": 26000,
+      "dpi_min": 50,
+      "dpi_split": 26000,
+      "dpi_step_high": 50,
+      "dpi_step_low": 50,
+      "has_lod": true,
+      "has_motion_sync": true,
+      "id": "aj159",
+      "max_polling_hz": 1000,
+      "name": "Ajazz AJ159 / AJ159P",
+      "physical_buttons": [
+        {
+          "key": "btn_left",
+          "number": 1,
+          "slot": 0
+        },
+        {
+          "key": "btn_right",
+          "number": 2,
+          "slot": 1
+        },
+        {
+          "key": "btn_wheel",
+          "number": 3,
+          "slot": 2
+        },
+        {
+          "key": "btn_side_front",
+          "number": 4,
+          "slot": 6
+        },
+        {
+          "key": "btn_side_rear",
+          "number": 5,
+          "slot": 7
+        },
+        {
+          "key": "btn_dpi",
+          "number": 6,
+          "slot": 3
+        }
+      ],
+      "protocol": "compx_ajazz",
+      "sensor": "PAW3395",
+      "short_name": "AJ159",
+      "vendor_ids": [
+        9354,
+        9370
+      ],
+      "wired_pids": [
+        23598,
+        23854,
+        24110,
+        23342
+      ]
+    },
+    {
+      "ble_pids": [],
+      "device_ids": [],
+      "dongle_pids": [
+        20488
+      ],
+      "dpi_max": 32000,
+      "dpi_min": 50,
+      "dpi_split": 32000,
+      "dpi_step_high": 50,
+      "dpi_step_low": 50,
+      "has_lod": true,
+      "has_motion_sync": true,
+      "id": "aj159_pro",
+      "max_polling_hz": 8000,
+      "name": "Ajazz AJ159 PRO",
+      "physical_buttons": [
+        {
+          "key": "btn_left",
+          "number": 1,
+          "slot": 0
+        },
+        {
+          "key": "btn_right",
+          "number": 2,
+          "slot": 1
+        },
+        {
+          "key": "btn_wheel",
+          "number": 3,
+          "slot": 2
+        },
+        {
+          "key": "btn_side_front",
+          "number": 4,
+          "slot": 6
+        },
+        {
+          "key": "btn_side_rear",
+          "number": 5,
+          "slot": 7
+        }
+      ],
+      "protocol": "royuan_pan1080",
+      "sensor": "PAW3395 (8K)",
+      "short_name": "AJ159 PRO",
+      "vendor_ids": [
+        12625
+      ],
+      "wired_pids": [
+        16422
+      ]
+    },
+    {
+      "ble_pids": [],
+      "device_ids": [],
+      "dongle_pids": [
+        20488
+      ],
+      "dpi_max": 42000,
+      "dpi_min": 50,
+      "dpi_split": 42000,
+      "dpi_step_high": 50,
+      "dpi_step_low": 50,
+      "has_lod": true,
+      "has_motion_sync": true,
+      "id": "aj159_apex",
+      "max_polling_hz": 8000,
+      "name": "Ajazz AJ159 APEX",
+      "physical_buttons": [
+        {
+          "key": "btn_left",
+          "number": 1,
+          "slot": 0
+        },
+        {
+          "key": "btn_right",
+          "number": 2,
+          "slot": 1
+        },
+        {
+          "key": "btn_wheel",
+          "number": 3,
+          "slot": 2
+        },
+        {
+          "key": "btn_side_front",
+          "number": 4,
+          "slot": 6
+        },
+        {
+          "key": "btn_side_rear",
+          "number": 5,
+          "slot": 7
+        }
+      ],
+      "protocol": "royuan_pan1080",
+      "sensor": "PAW3950 (8K)",
+      "short_name": "AJ159 APEX",
+      "vendor_ids": [
+        12625
+      ],
+      "wired_pids": [
+        16422
       ]
     }
   ],

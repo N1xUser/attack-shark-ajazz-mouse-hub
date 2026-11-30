@@ -69,6 +69,10 @@ function syncProfileToModel(spec: ModelSpec) {
   if (!S.showHidden && !physSlots.has(S.slot)) {
     S.slot = spec.physical_buttons[0]?.slot ?? 0;
   }
+  if (spec.max_polling_hz <= 1000 && (S.profile.polling === "hz2000" || S.profile.polling === "hz4000" || S.profile.polling === "hz8000")) {
+    S.profile.polling = "hz1000";
+    adjusted = true;
+  }
   if (adjusted) {
     changed(false);
   }
@@ -562,10 +566,13 @@ function viewLighting() {
 function viewPerformance() {
   const spec = activeSpec();
   const s = S.profile.sensor;
+  const rates: PollingRate[] = spec.max_polling_hz >= 8000
+    ? ["hz125", "hz250", "hz500", "hz1000", "hz2000", "hz4000", "hz8000"]
+    : ["hz125", "hz250", "hz500", "hz1000"];
   return panel(t("tab_performance"), spec.sensor,
       segmented<PollingRate>({ label: t("polling"),
         value: S.profile.polling,
-        options: (["hz125", "hz250", "hz500", "hz1000"] as PollingRate[]).map((p) => ({ value: p, label: t(p), sub: t(`${p}_d`) })),
+        options: rates.map((p) => ({ value: p, label: t(p), sub: t(`${p}_d`) })),
         onChange: (p) => { S.profile.polling = p; changed(false, "poll", `polling = ${t(p)}`); },
       }),
       h("div", { class: "toggles" },

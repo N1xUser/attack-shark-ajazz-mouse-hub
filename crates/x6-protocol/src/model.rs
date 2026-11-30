@@ -1,8 +1,16 @@
 use serde::{Deserialize, Serialize};
 
-use crate::profile::{Profile, Rgb, DpiStage, DpiSettings, PollingRate, Lighting, PowerSettings, SensorSettings, ButtonBinding};
 use crate::actions::ButtonAction;
+use crate::profile::{
+    ButtonBinding, DpiSettings, DpiStage, Lighting, PollingRate, PowerSettings, Profile, Rgb, SensorSettings,
+};
 use crate::{PhysicalButton, PHYSICAL_BUTTONS};
+
+pub const VENDOR_ID_ROYUAN: u16 = 0x3151;
+pub const VENDOR_ID_COMPX_A: u16 = 0x248A;
+pub const VENDOR_ID_COMPX_B: u16 = 0x249A;
+pub const USAGE_PAGE_ROYUAN: u16 = 0xFFFF;
+pub const USAGE_ROYUAN: u16 = 0x0002;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -13,6 +21,17 @@ pub enum MouseModel {
     X1,
     X11Pro,
     X11Se,
+    Aj159,
+    Aj159Pro,
+    Aj159Apex,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProtocolFamily {
+    AttackShark,
+    RoyuanPan1080,
+    CompxAjazz,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,11 +39,13 @@ pub enum DpiEncoding {
     Linear26k,
     Split40k,
     Paw3311 { max_dpi: u16 },
+    DirectU16Le { max_dpi: u16 },
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct ModelSpec {
     pub id: MouseModel,
+    pub protocol: ProtocolFamily,
     pub name: &'static str,
     pub short_name: &'static str,
     pub sensor: &'static str,
@@ -33,9 +54,12 @@ pub struct ModelSpec {
     pub dpi_step_low: u16,
     pub dpi_split: u16,
     pub dpi_step_high: u16,
+    pub max_polling_hz: u16,
     pub has_lod: bool,
     pub has_motion_sync: bool,
+    pub vendor_ids: &'static [u16],
     pub wired_pids: &'static [u16],
+    pub dongle_pids: &'static [u16],
     pub ble_pids: &'static [u16],
     pub device_ids: &'static [u8],
     pub physical_buttons: &'static [PhysicalButton],
@@ -49,7 +73,7 @@ pub const PHYSICAL_BUTTONS_5: [PhysicalButton; 5] = [
     PhysicalButton { number: 5, slot: 7, key: "btn_side_rear" },
 ];
 
-pub const PHYSICAL_BUTTONS_X1: [PhysicalButton; 6] = [
+pub const PHYSICAL_BUTTONS_6: [PhysicalButton; 6] = [
     PhysicalButton { number: 1, slot: 0, key: "btn_left" },
     PhysicalButton { number: 2, slot: 1, key: "btn_right" },
     PhysicalButton { number: 3, slot: 2, key: "btn_wheel" },
@@ -58,9 +82,10 @@ pub const PHYSICAL_BUTTONS_X1: [PhysicalButton; 6] = [
     PhysicalButton { number: 6, slot: 3, key: "btn_dpi" },
 ];
 
-pub const MODEL_SPECS: [ModelSpec; 5] = [
+pub const MODEL_SPECS: [ModelSpec; 8] = [
     ModelSpec {
         id: MouseModel::X6,
+        protocol: ProtocolFamily::AttackShark,
         name: "Attack Shark X6",
         short_name: "X6",
         sensor: "PAW3395",
@@ -69,15 +94,19 @@ pub const MODEL_SPECS: [ModelSpec; 5] = [
         dpi_step_low: 50,
         dpi_split: 26_000,
         dpi_step_high: 50,
+        max_polling_hz: 1000,
         has_lod: true,
         has_motion_sync: true,
+        vendor_ids: &[crate::VENDOR_ID],
         wired_pids: &[0xFA61, 0x2055],
+        dongle_pids: &[crate::PID_DONGLE],
         ble_pids: &[0x0040, 0x0085],
         device_ids: &[0x10, 0x85],
         physical_buttons: &PHYSICAL_BUTTONS,
     },
     ModelSpec {
         id: MouseModel::X11,
+        protocol: ProtocolFamily::AttackShark,
         name: "Attack Shark X11",
         short_name: "X11",
         sensor: "PAW3311",
@@ -86,15 +115,19 @@ pub const MODEL_SPECS: [ModelSpec; 5] = [
         dpi_step_low: 50,
         dpi_split: 10_000,
         dpi_step_high: 100,
+        max_polling_hz: 1000,
         has_lod: false,
         has_motion_sync: false,
+        vendor_ids: &[crate::VENDOR_ID],
         wired_pids: &[0xFA55],
+        dongle_pids: &[crate::PID_DONGLE],
         ble_pids: &[0x0055],
         device_ids: &[0x55],
         physical_buttons: &PHYSICAL_BUTTONS_5,
     },
     ModelSpec {
         id: MouseModel::X1,
+        protocol: ProtocolFamily::AttackShark,
         name: "Attack Shark X1",
         short_name: "X1",
         sensor: "PAW3395 Pro",
@@ -103,15 +136,19 @@ pub const MODEL_SPECS: [ModelSpec; 5] = [
         dpi_step_low: 50,
         dpi_split: 26_000,
         dpi_step_high: 100,
+        max_polling_hz: 1000,
         has_lod: true,
         has_motion_sync: true,
+        vendor_ids: &[crate::VENDOR_ID],
         wired_pids: &[0x2111],
+        dongle_pids: &[crate::PID_DONGLE],
         ble_pids: &[0x00B1],
         device_ids: &[0xB1],
-        physical_buttons: &PHYSICAL_BUTTONS_X1,
+        physical_buttons: &PHYSICAL_BUTTONS_6,
     },
     ModelSpec {
         id: MouseModel::X11Pro,
+        protocol: ProtocolFamily::AttackShark,
         name: "Attack Shark X11 Pro",
         short_name: "X11 Pro",
         sensor: "PAW3311",
@@ -120,15 +157,19 @@ pub const MODEL_SPECS: [ModelSpec; 5] = [
         dpi_step_low: 50,
         dpi_split: 10_000,
         dpi_step_high: 100,
+        max_polling_hz: 1000,
         has_lod: false,
         has_motion_sync: false,
+        vendor_ids: &[crate::VENDOR_ID],
         wired_pids: &[0x211D],
+        dongle_pids: &[crate::PID_DONGLE],
         ble_pids: &[0x00BE],
         device_ids: &[0xBE],
         physical_buttons: &PHYSICAL_BUTTONS_5,
     },
     ModelSpec {
         id: MouseModel::X11Se,
+        protocol: ProtocolFamily::AttackShark,
         name: "Attack Shark X11 SE",
         short_name: "X11 SE",
         sensor: "PAW3311",
@@ -137,11 +178,77 @@ pub const MODEL_SPECS: [ModelSpec; 5] = [
         dpi_step_low: 50,
         dpi_split: 10_000,
         dpi_step_high: 100,
+        max_polling_hz: 1000,
         has_lod: false,
         has_motion_sync: false,
+        vendor_ids: &[crate::VENDOR_ID],
         wired_pids: &[0x2125],
+        dongle_pids: &[crate::PID_DONGLE],
         ble_pids: &[0x0007],
         device_ids: &[0x07],
+        physical_buttons: &PHYSICAL_BUTTONS_5,
+    },
+    ModelSpec {
+        id: MouseModel::Aj159,
+        protocol: ProtocolFamily::CompxAjazz,
+        name: "Ajazz AJ159 / AJ159P",
+        short_name: "AJ159",
+        sensor: "PAW3395",
+        dpi_min: 50,
+        dpi_max: 26_000,
+        dpi_step_low: 50,
+        dpi_split: 26_000,
+        dpi_step_high: 50,
+        max_polling_hz: 1000,
+        has_lod: true,
+        has_motion_sync: true,
+        vendor_ids: &[VENDOR_ID_COMPX_A, VENDOR_ID_COMPX_B],
+        wired_pids: &[0x5C2E, 0x5D2E, 0x5E2E, 0x5B2E],
+        dongle_pids: &[0x5C2F, 0x5B2F],
+        ble_pids: &[],
+        device_ids: &[],
+        physical_buttons: &PHYSICAL_BUTTONS_6,
+    },
+    ModelSpec {
+        id: MouseModel::Aj159Pro,
+        protocol: ProtocolFamily::RoyuanPan1080,
+        name: "Ajazz AJ159 PRO",
+        short_name: "AJ159 PRO",
+        sensor: "PAW3395 (8K)",
+        dpi_min: 50,
+        dpi_max: 32_000,
+        dpi_step_low: 50,
+        dpi_split: 32_000,
+        dpi_step_high: 50,
+        max_polling_hz: 8000,
+        has_lod: true,
+        has_motion_sync: true,
+        vendor_ids: &[VENDOR_ID_ROYUAN],
+        wired_pids: &[0x4026],
+        dongle_pids: &[0x5008],
+        ble_pids: &[],
+        device_ids: &[],
+        physical_buttons: &PHYSICAL_BUTTONS_5,
+    },
+    ModelSpec {
+        id: MouseModel::Aj159Apex,
+        protocol: ProtocolFamily::RoyuanPan1080,
+        name: "Ajazz AJ159 APEX",
+        short_name: "AJ159 APEX",
+        sensor: "PAW3950 (8K)",
+        dpi_min: 50,
+        dpi_max: 42_000,
+        dpi_step_low: 50,
+        dpi_split: 42_000,
+        dpi_step_high: 50,
+        max_polling_hz: 8000,
+        has_lod: true,
+        has_motion_sync: true,
+        vendor_ids: &[VENDOR_ID_ROYUAN],
+        wired_pids: &[0x4026],
+        dongle_pids: &[0x5008],
+        ble_pids: &[],
+        device_ids: &[],
         physical_buttons: &PHYSICAL_BUTTONS_5,
     },
 ];
@@ -179,20 +286,64 @@ impl MouseModel {
             Self::X1 => &MODEL_SPECS[2],
             Self::X11Pro => &MODEL_SPECS[3],
             Self::X11Se => &MODEL_SPECS[4],
+            Self::Aj159 => &MODEL_SPECS[5],
+            Self::Aj159Pro => &MODEL_SPECS[6],
+            Self::Aj159Apex => &MODEL_SPECS[7],
         }
+    }
+
+    pub const fn protocol(self) -> ProtocolFamily {
+        self.spec().protocol
     }
 
     pub const fn dpi_encoding(self) -> DpiEncoding {
         match self {
-            Self::X6 => DpiEncoding::Linear26k,
+            Self::X6 | Self::Aj159 => DpiEncoding::Linear26k,
             Self::X1 => DpiEncoding::Split40k,
             Self::X11 => DpiEncoding::Paw3311 { max_dpi: 22_000 },
             Self::X11Pro | Self::X11Se => DpiEncoding::Paw3311 { max_dpi: 24_000 },
+            Self::Aj159Pro => DpiEncoding::DirectU16Le { max_dpi: 32_000 },
+            Self::Aj159Apex => DpiEncoding::DirectU16Le { max_dpi: 42_000 },
         }
+    }
+
+    pub fn is_supported_vendor(vid: u16) -> bool {
+        matches!(vid, crate::VENDOR_ID | VENDOR_ID_ROYUAN | VENDOR_ID_COMPX_A | VENDOR_ID_COMPX_B)
     }
 
     pub fn from_wired_pid(pid: u16) -> Option<Self> {
         MODEL_SPECS.iter().find(|s| s.wired_pids.contains(&pid)).map(|s| s.id)
+    }
+
+    pub fn from_usb(vid: u16, pid: u16, product: Option<&str>) -> Option<(Self, bool)> {
+        if vid == crate::VENDOR_ID {
+            if pid == crate::PID_DONGLE {
+                return None;
+            }
+            return Self::from_wired_pid(pid).map(|m| (m, false));
+        }
+        if vid == VENDOR_ID_ROYUAN {
+            let wireless = match pid {
+                0x4026 => false,
+                0x5008 => true,
+                _ => return None,
+            };
+            let upper = product.unwrap_or("").to_ascii_uppercase();
+            let model = if upper.contains("APEX") || upper.contains("3950") {
+                Self::Aj159Apex
+            } else {
+                Self::Aj159Pro
+            };
+            return Some((model, wireless));
+        }
+        if vid == VENDOR_ID_COMPX_A || vid == VENDOR_ID_COMPX_B {
+            return match pid {
+                0x5C2E | 0x5D2E | 0x5E2E | 0x5B2E => Some((Self::Aj159, false)),
+                0x5C2F | 0x5B2F => Some((Self::Aj159, true)),
+                _ => None,
+            };
+        }
+        None
     }
 
     pub fn is_wired_pid(pid: u16) -> bool {
@@ -205,7 +356,13 @@ impl MouseModel {
 
     pub fn from_ble_name(name: &str) -> Option<Self> {
         let u = name.to_ascii_uppercase();
-        if u.contains("X11PRO") || u.contains("X11 PRO") {
+        if u.contains("AJ159") && u.contains("APEX") {
+            Some(Self::Aj159Apex)
+        } else if u.contains("AJ159") && u.contains("PRO") {
+            Some(Self::Aj159Pro)
+        } else if u.contains("AJ159") {
+            Some(Self::Aj159)
+        } else if u.contains("X11PRO") || u.contains("X11 PRO") {
             Some(Self::X11Pro)
         } else if u.contains("X11SE") || u.contains("X11 SE") {
             Some(Self::X11Se)
@@ -227,6 +384,9 @@ impl MouseModel {
             "x1" => Some(Self::X1),
             "x11pro" | "x11_pro" | "x11-pro" => Some(Self::X11Pro),
             "x11se" | "x11_se" | "x11-se" => Some(Self::X11Se),
+            "aj159" | "aj159p" => Some(Self::Aj159),
+            "aj159pro" | "aj159_pro" | "aj159-pro" => Some(Self::Aj159Pro),
+            "aj159apex" | "aj159_apex" | "aj159-apex" => Some(Self::Aj159Apex),
             _ => None,
         }
     }
