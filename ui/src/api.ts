@@ -1,8 +1,4 @@
-// Thin wrapper over Tauri commands. In a normal browser (`npm run dev`
-// without Tauri) a mock backend is used so the UI can be designed without
-// the mouse.
-
-import type { Catalog, Profile, Status, StoreData } from "./types";
+import type { Catalog, MouseModel, Profile, Status, StoreData } from "./types";
 import { mock } from "./mock";
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -33,6 +29,7 @@ export const api = {
   isMock: !inTauri,
   catalog: () => call<Catalog>("get_catalog"),
   status: () => call<Status>("get_status"),
+  setModel: (model: MouseModel) => call<Status>("set_model", { model }),
   store: () => call<StoreData>("get_store"),
   saveProfile: (id: string, profile: Profile) => call<void>("save_profile", { id, profile }),
   createProfile: (name: string, profile?: Profile) => call<string>("create_profile", { name, profile: profile ?? null }),

@@ -14,19 +14,19 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use x6_hid::{discover, hidapi::HidApi, Device, X6HidDevice};
-use x6_protocol::{packets, Profile, VENDOR_ID};
+use x6_protocol::{packets, MouseModel, Profile, MODEL_SPECS, VENDOR_ID};
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect::<Vec<_>>().join(" ")
 }
 
-fn load_profile(path: Option<&String>) -> Result<Profile, String> {
+fn load_profile(path: Option<&String>, model: MouseModel) -> Result<Profile, String> {
     match path {
-        None => Ok(Profile::default()),
+        None => Ok(model.default_profile()),
         Some(p) => {
             let s = std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?;
             let prof: Profile = serde_json::from_str(&s).map_err(|e| format!("{p}: {e}"))?;
-            prof.validate().map_err(|e| e.to_string())?;
+            prof.validate_for(model).map_err(|e| e.to_string())?;
             Ok(prof)
         }
     }
@@ -52,10 +52,25 @@ fn open() -> Result<Device, String> {
     } else {
         "reconnect the cable or receiver"
     };
-    Err(format!("no Attack Shark X6 found (USB: {usb_hint}; BLE: connect it in system settings)"))
+    Err(format!("no Attack Shark mouse found (USB: {usb_hint}; BLE: connect it in system settings)"))
 }
 
 fn run(args: &[String]) -> Result<(), String> {
+    let mut model = MouseModel::X6;
+    let mut filtered: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--model" {
+            let val = args.get(i + 1).ok_or("missing value for --model")?;
+            model = MouseModel::from_cli_str(val)
+                .ok_or_else(|| format!("unknown model '{val}' (use x6, x11, x1, x11pro, x11se)"))?;
+            i += 2;
+        } else {
+            filtered.push(args[i].clone());
+            i += 1;
+        }
+    }
+    let args = &filtered;
     match args.first().map(String::as_str) {
         Some("list") => {
             let api = HidApi::new().map_err(|e| e.to_string())?;
@@ -84,7 +99,7 @@ fn run(args: &[String]) -> Result<(), String> {
             None => Err("no connected BLE peripheral exposes characteristic 0xFEE3".into()),
         },
         Some("default-profile") => {
-            println!("{}", serde_json::to_string_pretty(&Profile::default()).unwrap());
+            println!("{}", serde_json::to_string_pretty(&model.default_profile()).unwrap());
             Ok(())
         }
         Some("catalog") => {
@@ -93,31 +108,36 @@ fn run(args: &[String]) -> Result<(), String> {
                 "keys": x6_protocol::keys::KEYS,
                 "mouse_codes": x6_protocol::keys::MOUSE_CODES,
                 "light_modes": x6_protocol::LIGHT_MODES,
-                "physical_buttons": x6_protocol::PHYSICAL_BUTTONS,
+                "physical_buttons": model.spec().physical_buttons,
+                "models": MODEL_SPECS,
             });
             println!("{}", serde_json::to_string_pretty(&v).unwrap());
             Ok(())
         }
         Some("packets") => {
-            let p = load_profile(args.get(1))?;
-            for pkt in packets::full_profile(&p, true) {
+            let p = load_profile(args.get(1), model)?;
+            for pkt in packets::full_profile_for(&p, model, true) {
                 println!("{:?}\n  {}", pkt.section, hex(&packets::wire_bytes(&pkt.bytes)));
             }
             Ok(())
         }
         Some("apply") => {
-            let p = load_profile(Some(args.get(1).ok_or("usage: x6ctl apply <profile.json>")?))?;
             let dev = open()?;
-            let pkts = dev.packets_for(&p, true, None);
+            let effective = dev.info().model.unwrap_or(model);
+            let p = load_profile(Some(args.get(1).ok_or("usage: x6ctl apply <profile.json>")?), effective)?;
+            let pkts = dev.packets_for_model(&p, effective, true, None);
             dev.send_all(&pkts, |d, t| eprintln!("[{d}/{t}]")).map_err(|e| e.to_string())
         }
         Some("reset") => {
             let dev = open()?;
-            let pkts = dev.packets_for(&Profile::default(), true, None);
+            let effective = dev.info().model.unwrap_or(model);
+            let pkts = dev.packets_for_model(&effective.default_profile(), effective, true, None);
             dev.send_all(&pkts, |d, t| eprintln!("[{d}/{t}]")).map_err(|e| e.to_string())
         }
         Some("read") => {
-            let p = open()?.read_profile(&Profile::default()).map_err(|e| e.to_string())?;
+            let dev = open()?;
+            let effective = dev.info().model.unwrap_or(model);
+            let p = dev.read_profile_for(&effective.default_profile(), effective).map_err(|e| e.to_string())?;
             println!("{}", serde_json::to_string_pretty(&p).unwrap());
             Ok(())
         }
@@ -127,7 +147,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 std::thread::sleep(Duration::from_secs(1));
             }
         }
-        _ => Err("usage: x6ctl list|ble|packets [file]|default-profile|catalog|apply <file>|reset|read|monitor".into()),
+        _ => Err("usage: x6ctl [--model x6|x11|x1|x11pro|x11se] list|ble|packets [file]|default-profile|catalog|apply <file>|reset|read|monitor".into()),
     }
 }
 

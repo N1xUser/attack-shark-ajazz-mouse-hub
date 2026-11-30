@@ -62,7 +62,7 @@ pub fn discover(on_msg: Callback) -> Result<Option<BleDevice>> {
                 let n = chars.iter().find(|c| c.uuid == uuid_from_u16(NOTIFY_CHAR)).cloned();
                 if let Some(w) = w {
                     let props = p.properties().await.ok().flatten();
-                    let name = props.as_ref().and_then(|p| p.local_name.clone()).unwrap_or_else(|| "X6 (BLE)".into());
+                    let name = props.as_ref().and_then(|p| p.local_name.clone()).unwrap_or_else(|| "Attack Shark (BLE)".into());
                     return Ok::<_, Error>(Some((p, w, n, name)));
                 }
             }

@@ -823,6 +823,271 @@
     "marquee",
     "marquee_2"
   ],
+  "models": [
+    {
+      "ble_pids": [
+        64,
+        133
+      ],
+      "device_ids": [
+        16,
+        133
+      ],
+      "dpi_max": 26000,
+      "dpi_min": 50,
+      "dpi_split": 26000,
+      "dpi_step_high": 50,
+      "dpi_step_low": 50,
+      "has_lod": true,
+      "has_motion_sync": true,
+      "id": "x6",
+      "name": "Attack Shark X6",
+      "physical_buttons": [
+        {
+          "key": "btn_left",
+          "number": 1,
+          "slot": 0
+        },
+        {
+          "key": "btn_right",
+          "number": 2,
+          "slot": 1
+        },
+        {
+          "key": "btn_wheel",
+          "number": 3,
+          "slot": 2
+        },
+        {
+          "key": "btn_side_front",
+          "number": 4,
+          "slot": 6
+        },
+        {
+          "key": "btn_side_rear",
+          "number": 5,
+          "slot": 7
+        },
+        {
+          "key": "btn_top_front",
+          "number": 6,
+          "slot": 4
+        },
+        {
+          "key": "btn_top_rear",
+          "number": 7,
+          "slot": 5
+        }
+      ],
+      "sensor": "PAW3395",
+      "short_name": "X6",
+      "wired_pids": [
+        64097,
+        8277
+      ]
+    },
+    {
+      "ble_pids": [
+        85
+      ],
+      "device_ids": [
+        85
+      ],
+      "dpi_max": 22000,
+      "dpi_min": 50,
+      "dpi_split": 10000,
+      "dpi_step_high": 100,
+      "dpi_step_low": 50,
+      "has_lod": false,
+      "has_motion_sync": false,
+      "id": "x11",
+      "name": "Attack Shark X11",
+      "physical_buttons": [
+        {
+          "key": "btn_left",
+          "number": 1,
+          "slot": 0
+        },
+        {
+          "key": "btn_right",
+          "number": 2,
+          "slot": 1
+        },
+        {
+          "key": "btn_wheel",
+          "number": 3,
+          "slot": 2
+        },
+        {
+          "key": "btn_side_front",
+          "number": 4,
+          "slot": 6
+        },
+        {
+          "key": "btn_side_rear",
+          "number": 5,
+          "slot": 7
+        }
+      ],
+      "sensor": "PAW3311",
+      "short_name": "X11",
+      "wired_pids": [
+        64085
+      ]
+    },
+    {
+      "ble_pids": [
+        177
+      ],
+      "device_ids": [
+        177
+      ],
+      "dpi_max": 40000,
+      "dpi_min": 50,
+      "dpi_split": 26000,
+      "dpi_step_high": 100,
+      "dpi_step_low": 50,
+      "has_lod": true,
+      "has_motion_sync": true,
+      "id": "x1",
+      "name": "Attack Shark X1",
+      "physical_buttons": [
+        {
+          "key": "btn_left",
+          "number": 1,
+          "slot": 0
+        },
+        {
+          "key": "btn_right",
+          "number": 2,
+          "slot": 1
+        },
+        {
+          "key": "btn_wheel",
+          "number": 3,
+          "slot": 2
+        },
+        {
+          "key": "btn_side_front",
+          "number": 4,
+          "slot": 6
+        },
+        {
+          "key": "btn_side_rear",
+          "number": 5,
+          "slot": 7
+        },
+        {
+          "key": "btn_dpi",
+          "number": 6,
+          "slot": 3
+        }
+      ],
+      "sensor": "PAW3395 Pro",
+      "short_name": "X1",
+      "wired_pids": [
+        8465
+      ]
+    },
+    {
+      "ble_pids": [
+        190
+      ],
+      "device_ids": [
+        190
+      ],
+      "dpi_max": 24000,
+      "dpi_min": 50,
+      "dpi_split": 10000,
+      "dpi_step_high": 100,
+      "dpi_step_low": 50,
+      "has_lod": false,
+      "has_motion_sync": false,
+      "id": "x11_pro",
+      "name": "Attack Shark X11 Pro",
+      "physical_buttons": [
+        {
+          "key": "btn_left",
+          "number": 1,
+          "slot": 0
+        },
+        {
+          "key": "btn_right",
+          "number": 2,
+          "slot": 1
+        },
+        {
+          "key": "btn_wheel",
+          "number": 3,
+          "slot": 2
+        },
+        {
+          "key": "btn_side_front",
+          "number": 4,
+          "slot": 6
+        },
+        {
+          "key": "btn_side_rear",
+          "number": 5,
+          "slot": 7
+        }
+      ],
+      "sensor": "PAW3311",
+      "short_name": "X11 Pro",
+      "wired_pids": [
+        8477
+      ]
+    },
+    {
+      "ble_pids": [
+        7
+      ],
+      "device_ids": [
+        7
+      ],
+      "dpi_max": 24000,
+      "dpi_min": 50,
+      "dpi_split": 10000,
+      "dpi_step_high": 100,
+      "dpi_step_low": 50,
+      "has_lod": false,
+      "has_motion_sync": false,
+      "id": "x11_se",
+      "name": "Attack Shark X11 SE",
+      "physical_buttons": [
+        {
+          "key": "btn_left",
+          "number": 1,
+          "slot": 0
+        },
+        {
+          "key": "btn_right",
+          "number": 2,
+          "slot": 1
+        },
+        {
+          "key": "btn_wheel",
+          "number": 3,
+          "slot": 2
+        },
+        {
+          "key": "btn_side_front",
+          "number": 4,
+          "slot": 6
+        },
+        {
+          "key": "btn_side_rear",
+          "number": 5,
+          "slot": 7
+        }
+      ],
+      "sensor": "PAW3311",
+      "short_name": "X11 SE",
+      "wired_pids": [
+        8485
+      ]
+    }
+  ],
   "mouse_codes": [
     {
       "name": "Mouse Left",

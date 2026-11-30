@@ -244,7 +244,7 @@ impl Default for Profile {
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ValidationError {
-    #[error("DPI stage {0} out of range (50..=26000, step 50)")]
+    #[error("DPI stage {0} out of range for selected mouse model")]
     Dpi(usize),
     #[error("at least one DPI stage must be enabled")]
     NoDpiStage,
@@ -255,10 +255,13 @@ pub enum ValidationError {
 }
 
 impl Profile {
-    /// Clamp values into the ranges accepted by the original UI.
     pub fn validate(&self) -> Result<(), ValidationError> {
+        self.validate_for(crate::MouseModel::X6)
+    }
+
+    pub fn validate_for(&self, model: crate::MouseModel) -> Result<(), ValidationError> {
         for (i, s) in self.dpi.stages.iter().enumerate() {
-            if s.dpi < DPI_MIN || s.dpi > DPI_MAX || s.dpi % DPI_STEP != 0 {
+            if !model.validate_dpi(s.dpi) {
                 return Err(ValidationError::Dpi(i));
             }
         }

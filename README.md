@@ -1,8 +1,20 @@
-# Attack Shark X6 Hub
+# Attack Shark Mouse Hub
 
-![Attack Shark X6 Hub banner with a white gaming mouse and cyan lighting](docs/banner.jpg)
+![Attack Shark Mouse Hub banner with a white gaming mouse and cyan lighting](docs/banner.jpg)
 
-An open-source replacement for the official **Attack Shark X6** software on Windows and Linux. The desktop app is called X6 Control. Adjust DPI, remap buttons, create macros, and configure lighting, sensor options, and sleep timers. Depending on the mouse revision, it supports USB, the 2.4 GHz receiver, and Bluetooth LE.
+An open-source replacement for the official **Attack Shark** desktop software on Windows and Linux. Supports **Attack Shark X6**, **X11**, **X1**, **X11 Pro**, and **X11 SE** over USB cable, the 2.4 GHz receiver, and Bluetooth LE.
+
+## Supported Models
+
+| Model | Sensor | DPI Range | Wired USB VID:PID | 2.4 GHz Receiver | BLE VID:PID | Report 0x03 Device ID |
+|---|---|---|---|---|---|---|
+| **Attack Shark X6** | PAW3395 | 50-26,000 (step 50) | `1D57:FA61` / `1D57:2055` | `1D57:FA60` | `045E:0040` / `045E:0085` | `0x10` / `0x85` |
+| **Attack Shark X11** | PAW3311 | 50-22,000 (PAW3311 table) | `1D57:FA55` | `1D57:FA60` | `045E:0055` | `0x55` |
+| **Attack Shark X1** | PAW3395 Pro | 50-40,000 (50 / 100 split) | `1D57:2111` | `1D57:FA60` | `045E:00B1` | `0xB1` |
+| **Attack Shark X11 Pro** | PAW3311 | 50-24,000 (PAW3311 table) | `1D57:211D` | `1D57:FA60` | `045E:00BE` | `0xBE` |
+| **Attack Shark X11 SE** | PAW3311 | 50-24,000 (PAW3311 table) | `1D57:2125` | `1D57:FA60` | `045E:0007` | `0x07` |
+
+Wired USB connections detect the model immediately from the USB PID. Over the shared `1D57:FA60` 2.4 GHz receiver, the app detects the active mouse from the `device_id` byte in Input Report `0x03`, and also provides a manual model selector in the title bar.
 
 ## Screenshots
 
@@ -12,9 +24,9 @@ An open-source replacement for the official **Attack Shark X6** software on Wind
 
 ## Windows
 
-Download the x64 `*-setup.exe` installer and run it. [GitHub Releases](../../releases/latest)
+Download the x64 `*-setup.exe` installer and run it.
 
-To build from source on 64-bit Windows 10 or 11, install Node.js 22, stable Rust with the `x86_64-pc-windows-msvc` target, Visual Studio Build Tools with the **Desktop development with C++** workload, and Microsoft Edge WebView2 Runtime. [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#windows)
+To build from source on 64-bit Windows 10 or 11, install Node.js 22, stable Rust with the `x86_64-pc-windows-msvc` target, Visual Studio Build Tools with the **Desktop development with C++** workload, and Microsoft Edge WebView2 Runtime.
 
 ```powershell
 rustup default stable-x86_64-pc-windows-msvc
@@ -22,13 +34,9 @@ npm ci
 npm run tauri build -- --bundles nsis
 ```
 
-The installer is written to `target/release/bundle/nsis/`. To create an MSI on Windows, run `npm run tauri build -- --bundles msi`. [Tauri installers](https://v2.tauri.app/distribute/windows-installer/)
-
 The USB cable and receiver use the Windows HID driver. For BLE, pair and connect the mouse in Windows Settings before opening the app.
 
 ## Linux
-
-Download the package for your distribution. Use `.deb` for Debian-based systems, `.rpm` for RPM-based systems, or make the portable `.AppImage` executable and run it. The AppImage uses the udev setup below for USB access. [GitHub Releases](../../releases/latest)
 
 Install Node.js 22, stable Rust, Tauri's system dependencies, and the udev and D-Bus libraries. On Ubuntu 24.04:
 
@@ -40,9 +48,9 @@ npm run tauri build -- --no-bundle
 ./target/release/x6-control
 ```
 
-To generate packages, run `npm run tauri build -- --bundles deb,rpm,appimage`. The files are written to `target/release/bundle/`. Use your distribution's package manager to install the equivalent dependencies. [Tauri prerequisites for Linux](https://v2.tauri.app/start/prerequisites/#linux)
+To generate packages, run `npm run tauri build -- --bundles deb,rpm,appimage`.
 
-If the app reports a permissions problem with the cable or receiver, click **Grant access** and reconnect the device. You can also install the udev rule manually.
+If the app reports a permissions problem with `/dev/hidraw*`, click **Grant access** in the UI and reconnect the device, or install the udev rule manually (covers `1d57:fa60`, `fa61`, `2055`, `fa55`, `2111`, `211d`, and `2125`):
 
 ```bash
 sudo install -Dm0644 packaging/linux/70-x6-control.rules /etc/udev/rules.d/70-x6-control.rules
@@ -52,17 +60,18 @@ sudo udevadm trigger --action=change --subsystem-match=hidraw
 
 For BLE, connect the mouse from the system Bluetooth settings. The backend uses BlueZ on Linux and WinRT on Windows.
 
-## Usage
+## Backend Architecture
 
-1. Connect the X6 and check its status in the title bar. When several connections are available, the app tries USB, the receiver, and BLE in that order.
-2. Under **Buttons**, select a hotspot on the mouse diagram or a button from the list, then assign an action, shortcut, or macro.
-3. The eight **DPI** stages appear below the editor. Adjust a stage with its slider or numeric field, click its name to make it active, and use the switch to turn it on or off. One or more stages must stay enabled. The light bulb opens the LED color picker for that stage.
-4. Use **LED**, **Sensor**, and **Power** to adjust lighting, polling rate, lift-off distance (LOD), sensor filtering, debounce, and sleep timers.
-5. Click **Apply** or press `Ctrl+S` to send changes to the mouse. Use **Profiles** to save, import, or export JSON profiles. **Factory reset** writes the default settings to the device.
+- `crates/x6-protocol`: Pure protocol implementation without I/O.
+  - `model.rs`: `MouseModel`, `ModelSpec`, `MODEL_SPECS`, VID/PID and `device_id` lookup tables, and PAW3311 DPI encoding/decoding tables (`PAW3311_T1`, `PAW3311_T2`, `PAW3311_T3`).
+  - `packets.rs`: Model-aware report encoders and decoders (`dpi_for`, `decode_dpi_for`, `lighting`, `polling`, `key_map`, `macro_report`, `macro_chunks`, `full_profile_for`, `diff_for`).
+  - `profile.rs`: Profile schema and per-model validation (`validate_for`).
+  - `actions.rs`, `events.rs`, `keys.rs`: Firmware action table, status report `0x03` parser, and HID key codes.
+- `crates/x6-hid`: Cross-platform HID (`hidapi` / `linux-native` hidraw / Windows HID) and BLE (`btleplug` GATT `0xFEE3`/`0xFEE4`) transport, plus the `x6ctl` CLI (`--model x6|x11|x1|x11pro|x11se`).
+- `src-tauri`: Tauri v2 desktop backend, background hotplug thread, profile persistence (`profiles.json`), and IPC commands (`get_catalog`, `get_status`, `set_model`, `apply_profile`, `reset_device`, `read_from_device`, `fix_permissions`, `preview_packets`).
+- Reverse engineering records are stored in `reasrch/rae_01_overview.md`, `reasrch/rae_02_connection.md`, `reasrch/rae_03_protocol.md`, and `reasrch/rae_04_linux_and_oss.md`. See also [technical.md](technical.md) and [ui/README.md](ui/README.md).
 
-The terminal shows recent operations, each prefixed with `$`. Profiles are stored at `%APPDATA%\dev.x6control.app\profiles.json` on Windows and `${XDG_CONFIG_HOME:-$HOME/.config}/dev.x6control.app/profiles.json` on Linux. Reading settings from the mouse is experimental. See the [technical reference](technical.md) for protocol details and known firmware variants.
-
-## Development and diagnostics
+## Development and Diagnostics
 
 ```sh
 npm ci
@@ -71,11 +80,10 @@ npm run tauri dev
 npm run build
 cargo test --workspace --locked
 cargo run -p x6-hid --bin x6ctl -- list
-cargo run -p x6-hid --bin x6ctl -- default-profile
+cargo run -p x6-hid --bin x6ctl -- --model x11 packets
+cargo run -p x6-hid --bin x6ctl -- --model x1 packets
 ```
-
-`npm run dev` opens the UI in a browser with test data. `npm run tauri dev` starts the desktop app with hardware access. [Development and verification guide](docs/development.md)
 
 ## Credits
 
-Attack Shark X6 Hub is an independent project. Its interface effects adapt components by David Haz. [React Bits](https://github.com/DavidHDev/react-bits) · [License notice](docs/react-bits-license.md)
+Attack Shark Mouse Hub is an independent open-source project. Protocol and Linux HID details were verified against the official software using REA and cross-checked with open-source community projects including `grivia0/ATKsoft`, `Abosmra/rust-shark`, `blak0p/attack-shark-linux`, and `HarukaYamamoto0/attack-shark-x11-driver`. Interface effects adapt components by David Haz ([React Bits](https://github.com/DavidHDev/react-bits), [License notice](docs/react-bits-license.md)).

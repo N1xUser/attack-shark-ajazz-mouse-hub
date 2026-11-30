@@ -1,10 +1,6 @@
-// Browser-only fake backend (used when not running inside Tauri).
-// Data files are generated with `x6ctl catalog` / `x6ctl default-profile`.
-// Add `?perm` to the URL to preview the "permission needed" state.
-
 import catalog from "./mock-catalog.json";
 import defaultProfile from "./mock-profile.json";
-import type { Profile, Status, StoreData } from "./types";
+import type { MouseModel, Profile, Status, StoreData } from "./types";
 
 const listeners: Record<string, ((p: unknown) => void)[]> = {};
 const emit = (ev: string, p: unknown) => (listeners[ev] ?? []).forEach((cb) => cb(p));
@@ -12,9 +8,9 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const permMode = typeof location !== "undefined" && location.search.includes("perm");
 
 let status: Status = permMode
-  ? { connected: false, link: null, product: null, device_id: null, battery: null, charging: false, dpi_stage: null,
+  ? { connected: false, link: null, model: "x11", detected_model: null, product: null, device_id: null, battery: null, charging: false, dpi_stage: null,
       busy: false, needs_permission: true, error: "failed to open device with path /dev/hidraw2: Permission denied (os error 13)" }
-  : { connected: true, link: "dongle", product: "2.4G Wireless Device", device_id: 0x10, battery: 70, charging: false,
+  : { connected: true, link: "dongle", model: "x11", detected_model: "x11", product: "2.4G Wireless Device", device_id: 0x55, battery: 70, charging: false,
       dpi_stage: 1, busy: false, needs_permission: false, error: null };
 
 const store: StoreData = {
@@ -31,6 +27,10 @@ export const mock = {
     switch (cmd) {
       case "get_catalog": return r({ ...catalog, platform: "linux" });
       case "get_status": return r(status);
+      case "set_model":
+        status = { ...status, model: a.model as MouseModel };
+        emit("device-status", status);
+        return r(status);
       case "get_store": return r(store);
       case "save_profile": {
         const e = store.profiles.find((p) => p.id === a.id);

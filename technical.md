@@ -448,7 +448,7 @@ Actual five-byte format on collection `0x0A`, observed in community hardware cap
 |---|---|---|---|
 | `0x10` | level 1..8 | – | DPI level changed with mouse button |
 | `0x20` | interval ms | – | Polling changed from mouse **[INF]** |
-| `0x40` (`0x41`) | status: 1 battery, 2 full, 3 charging | level 0..10 (×10%) | Battery heartbeat (~1–2 s). Some units always read 10 on battery |
+| `0x40` (`0x41`) | status: 1 battery, 2 full, 3 charging | level 0..10 (×10%) | Battery heartbeat (~1–2 s). Some units (device ID 0x10) always read 10 on battery and only report a real level while charging; the app treats a discharging 10 as unknown |
 | `0x50` | 0 OK / 1 error | report id | **ACK** from SET_FEATURE |
 | `0x60` | level 1..10 | – | Battery level (rare) |
 | `0x70` | mode << 4 | – | Light mode changed from mouse |

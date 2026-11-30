@@ -8,11 +8,13 @@
 pub mod actions;
 pub mod events;
 pub mod keys;
+pub mod model;
 pub mod packets;
 pub mod profile;
 
 pub use actions::{ActionInfo, ButtonAction, ACTION_CATALOG};
 pub use events::DeviceEvent;
+pub use model::{DpiEncoding, ModelSpec, MouseModel, MODEL_SPECS};
 pub use packets::{Packet, Section};
 pub use profile::*;
 

@@ -10,13 +10,11 @@ import { mountStarBorder } from "./fx/starBorder";
 import { createBranchedMenu, type BranchedMenu } from "./fx/branchedMenu";
 import { mountGhostFibers } from "./fx/ghostFibers.js";
 import { mountLetterGlitch } from "./fx/letterGlitch.js";
-import type { ButtonAction, ButtonBinding, Catalog, Macro, PollingRate, Profile, Status, StoreData } from "./types";
-
-// ------------------------------------------------------------------ state
+import type { ButtonAction, ButtonBinding, Catalog, Macro, ModelSpec, MouseModel, PollingRate, Profile, Status, StoreData } from "./types";
 
 const VIEWS = ["buttons", "lighting", "performance", "power", "profiles", "advanced"] as const;
 type View = (typeof VIEWS)[number];
-const VIEW_KEY = "x6-view";
+const VIEW_KEY = "asmh-view";
 const savedView = (): View => {
   try {
     const v = localStorage.getItem(VIEW_KEY);
@@ -29,7 +27,7 @@ const S = {
   catalog: null as unknown as Catalog,
   store: null as unknown as StoreData,
   status: null as unknown as Status,
-  profile: null as unknown as Profile, // working copy of the active profile
+  profile: null as unknown as Profile,
   slot: 0,
   showHidden: false,
   dirty: false,
@@ -42,11 +40,39 @@ const SLOT_HINT: Record<number, string> = {
   6: "forward", 7: "backward", 8: "factory_0x34", 16: "scroll_down", 17: "scroll_up",
 };
 
-const HISTORY_KEY = "x6-history";
+const HISTORY_KEY = "asmh-history";
 type Entry = { key: string; text: string };
 let history: Entry[] = (() => {
   try { return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]") as Entry[]; } catch { return []; }
 })();
+
+function activeSpec(): ModelSpec {
+  return S.catalog.models.find((m) => m.id === S.status.model) ?? S.catalog.models[0];
+}
+
+function clampDpi(value: number, spec: ModelSpec): number {
+  const clamped = Math.min(spec.dpi_max, Math.max(spec.dpi_min, value));
+  const step = clamped <= spec.dpi_split ? spec.dpi_step_low : spec.dpi_step_high;
+  return Math.min(spec.dpi_max, Math.max(spec.dpi_min, Math.round(clamped / step) * step));
+}
+
+function syncProfileToModel(spec: ModelSpec) {
+  let adjusted = false;
+  for (const st of S.profile.dpi.stages) {
+    const next = clampDpi(st.dpi, spec);
+    if (next !== st.dpi) {
+      st.dpi = next;
+      adjusted = true;
+    }
+  }
+  const physSlots = new Set(spec.physical_buttons.map((b) => b.slot));
+  if (!S.showHidden && !physSlots.has(S.slot)) {
+    S.slot = spec.physical_buttons[0]?.slot ?? 0;
+  }
+  if (adjusted) {
+    changed(false);
+  }
+}
 
 function logCmd(key: string, text: string) {
   if (history.length && history[history.length - 1].key === key) history.pop();
@@ -68,8 +94,6 @@ function changed(rerenderPanel = false, key?: string, text?: string) {
     catch (e) { toast(String(e), "err"); }
   }, 300);
 }
-
-// ------------------------------------------------------------------ layout
 
 const root = document.getElementById("app")!;
 const titlebar = h("header", { class: "titlebar" });
@@ -120,12 +144,26 @@ function currentColor() {
 
 function renderTitlebar() {
   const st = S.status;
+  const spec = activeSpec();
   const batt = st.battery;
   titlebar.replaceChildren(
     h("div", { class: "brand" },
       h("div", { class: "logo", style: `--logo-led:${currentColor()}`, html: logoSvg }),
-      h("div", {}, h("strong", {}, "X6 Control"), h("small", {}, t("app_subtitle")))),
+      h("div", {}, h("strong", {}, t("app_title")), h("small", {}, `${spec.name} · ${spec.sensor}`))),
     h("div", { class: "tb-right" },
+      h("select", {
+        class: "lang",
+        title: t("model_label"),
+        "aria-label": t("model_label"),
+        onchange: async (e: Event) => {
+          const next = (e.target as HTMLSelectElement).value as MouseModel;
+          S.status = await api.setModel(next);
+          syncProfileToModel(activeSpec());
+          logCmd("model", `model set ${next}`);
+          renderAll();
+        },
+      }, ...S.catalog.models.map((m) =>
+        h("option", { value: m.id, selected: m.id === st.model }, m.short_name))),
       h("div", { class: `status ${st.connected ? "ok" : "wait"}` },
         h("span", { class: "seg-cell" }, st.connected ? icon(linkIcon(st.link)) : h("i", { class: "dot" }),
           st.connected ? t(`link_${st.link}`) : t("searching")),
@@ -133,7 +171,10 @@ function renderTitlebar() {
           ? h("span", { class: `seg-cell batt ${batt <= 20 ? "low" : ""}`, title: t("battery") },
             h("span", { class: "batt-bar" }, h("i", { style: `width:${batt}%` })), `${batt}%`,
             st.charging ? h("small", {}, ` · ${t("charging")}`) : null)
-          : null,
+          : st.connected && st.device_id !== null
+            ? h("span", { class: "seg-cell batt unknown", title: t("battery_unknown") },
+              h("span", { class: "batt-bar" }), "?%")
+            : null,
         st.connected && st.dpi_stage !== null
           ? h("span", { class: "seg-cell" }, `${S.profile.dpi.stages[st.dpi_stage]?.dpi ?? "-"} DPI`)
           : null,
@@ -236,8 +277,6 @@ const panel = (title: string | null, hint: string | null, ...body: (Node | null 
     ...body);
 const card = (title: string | null, ...body: (Node | null | false)[]) => panel(title, null, ...body);
 
-// ------------------------------------------------------------------ permission banner (Linux)
-
 function permissionBanner() {
   if (!S.status.needs_permission) return null;
   const cmd = "sudo cp packaging/linux/70-x6-control.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger";
@@ -261,31 +300,31 @@ function permissionBanner() {
   );
 }
 
-// ------------------------------------------------------------------ DPI
-
 function viewDpi() {
+  const spec = activeSpec();
   const d = S.profile.dpi;
   const cur = d.stages[d.current];
   const readout = h("span", { class: "big" }, String(cur.dpi));
   const rows = d.stages.map((st, i) => {
     const label = `DPI · ${t("stage")} ${i + 1}`;
-    const update = (value: number) => {
+    const update = (rawValue: number) => {
+      const value = clampDpi(rawValue, spec);
       st.dpi = value;
       num.value = String(value);
       if (i === d.current) readout.textContent = String(value);
       changed(false, `dpi${i}`, `dpi stage ${i + 1} = ${value}`);
     };
     const num = h("input", {
-      type: "number", min: 50, max: 26000, step: 50, value: st.dpi, class: "dpi-num", "aria-label": label,
+      type: "number", min: spec.dpi_min, max: spec.dpi_max, step: spec.dpi_step_low, value: st.dpi, class: "dpi-num", "aria-label": label,
       onchange: (e: Event) => {
         const el = e.target as HTMLInputElement;
-        const v = Math.min(26000, Math.max(50, Math.round(Number(el.value) / 50) * 50));
+        const v = clampDpi(Number(el.value), spec);
         r.setValue(v);
         update(v);
       },
     });
-    const r = range({ min: 50, max: 26000, step: 50, value: st.dpi, disabled: !st.enabled,
-      label, format: (v) => `${v} DPI`, bars: 24 }, update);
+    const r = range({ min: spec.dpi_min, max: spec.dpi_max, step: spec.dpi_step_low, value: clampDpi(st.dpi, spec), disabled: !st.enabled,
+      label, format: (v) => `${clampDpi(v, spec)} DPI`, bars: 24 }, update);
     return h("div", { class: `stage-row ${st.enabled ? "" : "disabled"} ${d.current === i ? "current" : ""}` },
       h("button", { class: "stage-name", disabled: !st.enabled, title: t("active_stage"),
         onclick: () => { d.current = i; changed(true, "current", `dpi active = ${i + 1}`); renderTitlebar(); } }, `${t("stage")} ${i + 1}`),
@@ -313,26 +352,26 @@ function viewDpi() {
         }), h("span", { class: "knob", "aria-hidden": "true" })),
     );
   });
+  const rangeNote = `${spec.short_name} (${spec.sensor}): ${spec.dpi_min}-${spec.dpi_max} DPI`;
   return bentoPanel("dpi",
     h("div", { class: "dpi-head" },
       h("div", { class: "dpi-title" }, h("h2", {}, "DPI"), h("span", { class: "hint" }, `${t("active_stage")} · ${d.current + 1}`)),
       h("div", { class: "hero-num" }, readout, h("span", { class: "unit" }, "DPI")),
     ),
     h("div", { class: "stage-list" }, ...rows),
-    h("p", { class: "note" }, t("dpi_hint")),
+    h("p", { class: "note" }, `${t("dpi_hint")} (${rangeNote})`),
   );
 }
 
 function viewMouse() {
-  const art = h("div", { class: "mouse-wrap", html: mouseArt(S.slot, currentColor()) });
+  const spec = activeSpec();
+  const art = h("div", { class: "mouse-wrap", html: mouseArt(S.slot, currentColor(), spec.physical_buttons, spec.name) });
   art.addEventListener("click", (e) => {
     const z = (e.target as Element).closest("[data-slot]");
     if (z) { S.slot = Number(z.getAttribute("data-slot")); renderPanel(); }
   });
   return panel(t("tab_buttons"), t("hint_slots"), art);
 }
-
-// ------------------------------------------------------------------ buttons & macros
 
 function actionLabel(b: ButtonBinding) {
   const a = b.action;
@@ -367,7 +406,7 @@ function actionSelect(b: ButtonBinding) {
 }
 
 const bindingText = () =>
-  `button ${S.catalog.physical_buttons.find((p) => p.slot === S.slot)?.number ?? S.slot + 1} = ${actionLabel(S.profile.buttons[S.slot])}`;
+  `button ${activeSpec().physical_buttons.find((p) => p.slot === S.slot)?.number ?? S.slot + 1} = ${actionLabel(S.profile.buttons[S.slot])}`;
 
 const keyName = (code: number) =>
   [...S.catalog.keys, ...S.catalog.mouse_codes].find((k) => k.usage === code)?.name ?? `0x${code.toString(16)}`;
@@ -459,7 +498,7 @@ function macroEditor(m: Macro) {
 }
 
 function viewButtons() {
-  const phys = S.catalog.physical_buttons;
+  const phys = activeSpec().physical_buttons;
   const physSlots = new Set(phys.map((p) => p.slot));
   const b = S.profile.buttons[S.slot];
   const physInfo = phys.find((p) => p.slot === S.slot);
@@ -485,15 +524,13 @@ function viewButtons() {
       h("div", {},
         h("div", { class: "slot-list" }, ...phys.map((p) => row(p.slot, String(p.number), t(p.key)))),
         h("div", { class: "hidden-slots" },
-          toggle(t("show_hidden"), S.showHidden, (v) => { S.showHidden = v; if (!v && !physSlots.has(S.slot)) S.slot = 0; renderPanel(); }),
+          toggle(t("show_hidden"), S.showHidden, (v) => { S.showHidden = v; if (!v && !physSlots.has(S.slot)) S.slot = phys[0]?.slot ?? 0; renderPanel(); }),
           S.showHidden ? [h("p", { class: "note warn" }, t("hidden_note")),
             h("div", { class: "slot-list dim" }, ...hidden.map((i) => row(i, String(i + 1), `${t("slot")} ${i + 1}`)))] : null,
         ),
       ),
   );
 }
-
-// ------------------------------------------------------------------ lighting
 
 function viewLighting() {
   const l = S.profile.lighting;
@@ -522,31 +559,28 @@ function viewLighting() {
   );
 }
 
-// ------------------------------------------------------------------ sensor
-
 function viewPerformance() {
+  const spec = activeSpec();
   const s = S.profile.sensor;
-  return panel(t("tab_performance"), null,
+  return panel(t("tab_performance"), spec.sensor,
       segmented<PollingRate>({ label: t("polling"),
         value: S.profile.polling,
         options: (["hz125", "hz250", "hz500", "hz1000"] as PollingRate[]).map((p) => ({ value: p, label: t(p), sub: t(`${p}_d`) })),
         onChange: (p) => { S.profile.polling = p; changed(false, "poll", `polling = ${t(p)}`); },
       }),
       h("div", { class: "toggles" },
-        toggle(t("motion_sync"), s.motion_sync, (v) => { s.motion_sync = v; changed(false, "msync", `motion-sync ${v ? "on" : "off"}`); }),
+        spec.has_motion_sync ? toggle(t("motion_sync"), s.motion_sync, (v) => { s.motion_sync = v; changed(false, "msync", `motion-sync ${v ? "on" : "off"}`); }) : null,
         toggle(t("ripple"), s.ripple_control, (v) => { s.ripple_control = v; changed(false, "ripple", `ripple ${v ? "on" : "off"}`); }),
         toggle(t("angle_snap"), s.angle_snap, (v) => { s.angle_snap = v; changed(false, "snap", `angle-snap ${v ? "on" : "off"}`); }),
       ),
-      h("div", { class: "grid2" },
+      h("div", { class: spec.has_lod ? "grid2" : "grid1" },
         slider({ label: t("debounce"), min: 2, max: 25, value: s.debounce, format: (v) => `${v * 2} ms`,
           onInput: (v) => { s.debounce = v; changed(false, "deb", `debounce = ${v * 2} ms`); } }),
-        segmented({ label: t("lod"), note: t("lod_note"), value: s.lift_off,
-          options: [{ value: 0, label: "1 mm" }, { value: 1, label: "2 mm" }], onChange: (v) => { s.lift_off = v; changed(false, "lod", `lod = ${v + 1} mm`); } }),
+        spec.has_lod ? segmented({ label: t("lod"), note: t("lod_note"), value: s.lift_off,
+          options: [{ value: 0, label: "1 mm" }, { value: 1, label: "2 mm" }], onChange: (v) => { s.lift_off = v; changed(false, "lod", `lod = ${v + 1} mm`); } }) : null,
       ),
   );
 }
-
-// ------------------------------------------------------------------ power
 
 function viewPower() {
   const p = S.profile.power;
@@ -560,11 +594,10 @@ function viewPower() {
     h("p", { class: "note" }, t("sleep_note")));
 }
 
-// ------------------------------------------------------------------ profiles
-
 async function reloadStore() {
   S.store = await api.store();
   S.profile = structuredClone(S.store.profiles.find((p) => p.id === S.store.active)!.profile);
+  syncProfileToModel(activeSpec());
   renderAll();
 }
 
@@ -607,10 +640,8 @@ function viewProfiles() {
   );
 }
 
-// ------------------------------------------------------------------ advanced
-
 function viewAdvanced() {
-  const pre = h("div", { class: "packets" }, "…");
+  const pre = h("div", { class: "packets" }, "...");
   api.preview(S.profile).then((rows) => pre.replaceChildren(
     ...rows.map(([name, hex]) => h("div", {}, h("strong", {}, name), h("code", {}, hex)))));
   const usb = S.status.link === "wired" || S.status.link === "dongle";
@@ -625,8 +656,6 @@ function viewAdvanced() {
       h("details", { class: "packets-box" }, h("summary", {}, t("packets")), h("p", { class: "note" }, t("packets_note")), pre),
   );
 }
-
-// ------------------------------------------------------------------ apply & boot
 
 async function apply(full: boolean) {
   try {
@@ -657,12 +686,15 @@ async function boot() {
   [S.catalog, S.status] = await Promise.all([api.catalog(), api.status()]);
   await reloadStore();
   await on<Status>("device-status", (st) => {
+    const modelChanged = st.model !== S.status.model;
     const permChanged = st.needs_permission !== S.status.needs_permission || st.connected !== S.status.connected;
     if (st.connected !== S.status.connected) logCmd(`link${Date.now()}`, st.connected ? `connect ${st.link}` : "disconnect");
+    if (modelChanged) logCmd(`model${Date.now()}`, `model detected ${st.model}`);
     S.status = st;
+    if (modelChanged) syncProfileToModel(activeSpec());
     renderTitlebar();
     renderFab();
-    if (permChanged) renderPanel();
+    if (permChanged || modelChanged) renderPanel();
   });
   await on<{ done: number; total: number }>("apply-progress", (p) => { S.progress = p; renderFab(); });
   window.addEventListener("keydown", (e) => {

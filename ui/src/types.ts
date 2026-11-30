@@ -1,9 +1,32 @@
-// Mirrors the serde types of crates/x6-protocol and src-tauri.
-
 export interface Rgb { r: number; g: number; b: number }
 export interface DpiStage { enabled: boolean; dpi: number; color: Rgb }
 export type PollingRate = "hz125" | "hz250" | "hz500" | "hz1000";
 export type Link = "wired" | "dongle" | "ble";
+export type MouseModel = "x6" | "x11" | "x1" | "x11_pro" | "x11_se";
+
+export interface PhysicalButton {
+  number: number;
+  slot: number;
+  key: string;
+}
+
+export interface ModelSpec {
+  id: MouseModel;
+  name: string;
+  short_name: string;
+  sensor: string;
+  dpi_min: number;
+  dpi_max: number;
+  dpi_step_low: number;
+  dpi_split: number;
+  dpi_step_high: number;
+  has_lod: boolean;
+  has_motion_sync: boolean;
+  wired_pids: number[];
+  ble_pids: number[];
+  device_ids: number[];
+  physical_buttons: PhysicalButton[];
+}
 
 export type ButtonAction =
   | { type: "function"; id: number }
@@ -31,6 +54,8 @@ export interface StoreData { active: string; profiles: ProfileEntry[]; last_appl
 export interface Status {
   connected: boolean;
   link: Link | null;
+  model: MouseModel;
+  detected_model: MouseModel | null;
   product: string | null;
   device_id: number | null;
   battery: number | null;
@@ -48,6 +73,7 @@ export interface Catalog {
   keys: KeyInfo[];
   mouse_codes: KeyInfo[];
   light_modes: string[];
-  physical_buttons: { number: number; slot: number; key: string }[];
+  physical_buttons: PhysicalButton[];
+  models: ModelSpec[];
   platform: string;
 }

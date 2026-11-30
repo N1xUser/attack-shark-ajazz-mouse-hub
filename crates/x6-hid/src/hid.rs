@@ -17,32 +17,33 @@ use std::time::{Duration, Instant};
 use hidapi::{DeviceInfo, HidApi};
 use serde::Serialize;
 use x6_protocol::packets::{self, Packet, Section};
-use x6_protocol::{DeviceEvent, Profile, PID_DONGLE, PID_WIRED, USAGE_PAGE_FEATURE, USAGE_PAGE_MONITOR, VENDOR_ID};
+use x6_protocol::{DeviceEvent, MouseModel, Profile, PID_DONGLE, USAGE_PAGE_FEATURE, USAGE_PAGE_MONITOR, VENDOR_ID};
 
 use crate::{check_writable, Callback, Error, Link, MonitorMsg, Result};
 
 impl Link {
     fn from_pid(pid: u16) -> Option<Self> {
-        match pid {
-            PID_WIRED => Some(Self::Wired),
-            PID_DONGLE => Some(Self::Dongle),
-            _ => None,
+        if pid == PID_DONGLE {
+            Some(Self::Dongle)
+        } else if MouseModel::is_wired_pid(pid) {
+            Some(Self::Wired)
+        } else {
+            None
         }
     }
 }
 
-/// A physical device found during enumeration.
 #[derive(Debug, Clone, Serialize)]
 pub struct Candidate {
     pub link: Link,
     pub product_id: u16,
+    pub model: Option<MouseModel>,
     pub product: Option<String>,
     pub serial: Option<String>,
     #[serde(skip)]
     pub feature_path: CString,
     #[serde(skip)]
     pub monitor_path: Option<CString>,
-    /// Display form of the feature path.
     pub path: String,
 }
 
@@ -98,6 +99,7 @@ pub fn discover(api: &HidApi) -> Vec<Candidate> {
         out.push(Candidate {
             link: Link::from_pid(pid).unwrap(),
             product_id: pid,
+            model: MouseModel::from_wired_pid(pid),
             product: feature.product_string().map(str::to_owned),
             serial: feature.serial_number().map(str::to_owned),
             path: feature.path().to_string_lossy().into_owned(),
@@ -286,9 +288,13 @@ impl HidDevice {
     }
 
     pub fn read_profile(&self, base: &Profile) -> Result<Profile> {
+        self.read_profile_for(base, self.info.model.unwrap_or(MouseModel::X6))
+    }
+
+    pub fn read_profile_for(&self, base: &Profile, model: MouseModel) -> Result<Profile> {
         let mut p = base.clone();
         let gap = Duration::from_millis(400);
-        packets::decode_dpi(&self.read_report(0x04, 1)?, &mut p)?;
+        packets::decode_dpi_for(&self.read_report(0x04, 1)?, &mut p, model)?;
         thread::sleep(gap);
         packets::decode_lighting(&self.read_report(0x05, 1)?, &mut p)?;
         thread::sleep(gap);

@@ -1,7 +1,3 @@
-//! Tauri shell: owns the device connection and profile store, and exposes
-//! commands/events to the web UI. Protocol logic lives in `x6-protocol`,
-//! transports in `x6-hid`.
-
 mod store;
 
 use std::sync::{Arc, Mutex};
@@ -11,7 +7,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use x6_hid::{discover, hidapi::HidApi, Device, Link, MonitorMsg, X6HidDevice};
-use x6_protocol::{actions::ACTION_CATALOG, keys, DeviceEvent, Profile, LIGHT_MODES};
+use x6_protocol::{actions::ACTION_CATALOG, keys, DeviceEvent, ModelSpec, MouseModel, Profile, LIGHT_MODES, MODEL_SPECS};
 
 use store::{ProfileEntry, Store, StoreData};
 
@@ -21,15 +17,14 @@ const UDEV_RULE: &str = include_str!("../../packaging/linux/70-x6-control.rules"
 pub struct Status {
     pub connected: bool,
     pub link: Option<Link>,
+    pub model: MouseModel,
+    pub detected_model: Option<MouseModel>,
     pub product: Option<String>,
-    /// Device id byte of the status reports (0x10 or 0x85 on known X6 batches).
     pub device_id: Option<u8>,
-    /// Battery in percent when known (10 % steps).
     pub battery: Option<u8>,
     pub charging: bool,
     pub dpi_stage: Option<u8>,
     pub busy: bool,
-    /// Linux: the device exists but /dev/hidraw* is not accessible.
     pub needs_permission: bool,
     pub error: Option<String>,
 }
@@ -56,16 +51,16 @@ fn on_monitor(app: &AppHandle, inner: &Arc<Mutex<Inner>>, msg: MonitorMsg) {
         MonitorMsg::Lost => g.lost = true,
         MonitorMsg::Event { device_id, event } => {
             g.status.device_id = Some(*device_id);
+            if let Some(m) = MouseModel::from_device_id(*device_id) {
+                g.status.detected_model = Some(m);
+                g.status.model = m;
+            }
             match event {
                 DeviceEvent::DpiStage { stage } => g.status.dpi_stage = Some(*stage),
                 DeviceEvent::Battery { level } => g.status.battery = Some(level * 10),
                 DeviceEvent::Power { level, charging, full, .. } => {
                     g.status.charging = *charging;
-                    if *full {
-                        g.status.battery = Some(100);
-                    } else if (1..=10).contains(level) {
-                        g.status.battery = Some(level * 10);
-                    }
+                    g.status.battery = battery_percent(g.status.battery, *full, *charging, *level);
                 }
                 _ => {}
             }
@@ -77,16 +72,24 @@ fn on_monitor(app: &AppHandle, inner: &Arc<Mutex<Inner>>, msg: MonitorMsg) {
     let _ = app.emit("device-event", &msg);
 }
 
+fn battery_percent(prev: Option<u8>, full: bool, charging: bool, level: u8) -> Option<u8> {
+    match level {
+        _ if full => Some(100),
+        1..=9 => Some(level * 10),
+        10 if charging => Some(100),
+        10 => prev.filter(|&p| p < 100),
+        _ => prev,
+    }
+}
+
 fn callback(app: &AppHandle, inner: &Arc<Mutex<Inner>>) -> x6_hid::Callback {
     let (app, inner) = (app.clone(), inner.clone());
     Box::new(move |m| on_monitor(&app, &inner, m))
 }
 
-/// Background thread: (re)connects every two seconds. Priority:
-/// cable > 2.4 GHz receiver > Bluetooth LE (BLE probed every 10 s).
 fn spawn_hotplug(app: AppHandle, inner: Arc<Mutex<Inner>>) {
     thread::Builder::new()
-        .name("x6-hotplug".into())
+        .name("mouse-hotplug".into())
         .spawn(move || {
             let mut api = match HidApi::new() {
                 Ok(a) => a,
@@ -114,19 +117,24 @@ fn spawn_hotplug(app: AppHandle, inner: Arc<Mutex<Inner>>) {
                         _ => false,
                     };
                     if g.device.is_some() && (g.lost || !still_there || better) {
+                        let prev_model = g.status.model;
                         g.device = None;
                         g.lost = false;
-                        g.status = Status::default();
+                        g.status = Status { model: prev_model, ..Status::default() };
                         emit_status(&app, &g);
                     }
                 }
                 if g.device.is_none() && !g.status.busy {
                     if let Some(c) = found.first() {
+                        let prev_model = g.status.model;
                         match X6HidDevice::open(&api, c, callback(&app, &inner)) {
                             Ok(dev) => {
+                                let detected = c.model;
                                 g.status = Status {
                                     connected: true,
                                     link: Some(c.link),
+                                    model: detected.unwrap_or(prev_model),
+                                    detected_model: detected,
                                     product: c.product.clone(),
                                     ..Status::default()
                                 };
@@ -135,6 +143,7 @@ fn spawn_hotplug(app: AppHandle, inner: Arc<Mutex<Inner>>) {
                             Err(e) => {
                                 let msg = e.to_string();
                                 g.status = Status {
+                                    model: prev_model,
                                     needs_permission: cfg!(target_os = "linux") && msg.contains("Permission denied"),
                                     error: Some(msg),
                                     ..Status::default()
@@ -149,13 +158,22 @@ fn spawn_hotplug(app: AppHandle, inner: Arc<Mutex<Inner>>) {
                         let ble = probe_ble(cb);
                         g = inner.lock().unwrap();
                         if g.device.is_none() {
+                            let prev_model = g.status.model;
                             if let Some(dev) = ble {
                                 let info = dev.info();
-                                g.status = Status { connected: true, link: Some(Link::Ble), product: info.product, ..Status::default() };
+                                let detected = info.model;
+                                g.status = Status {
+                                    connected: true,
+                                    link: Some(Link::Ble),
+                                    model: detected.unwrap_or(prev_model),
+                                    detected_model: detected,
+                                    product: info.product,
+                                    ..Status::default()
+                                };
                                 g.device = Some(Arc::new(dev));
                                 emit_status(&app, &g);
                             } else if g.status.connected || g.status.needs_permission {
-                                g.status = Status::default();
+                                g.status = Status { model: prev_model, ..Status::default() };
                                 emit_status(&app, &g);
                             }
                         }
@@ -184,8 +202,6 @@ fn probe_ble(_cb: x6_hid::Callback) -> Option<Device> {
     None
 }
 
-// ---------------------------------------------------------------- commands
-
 #[derive(Serialize)]
 struct Catalog {
     actions: &'static [x6_protocol::ActionInfo],
@@ -193,6 +209,7 @@ struct Catalog {
     mouse_codes: &'static [keys::KeyInfo],
     light_modes: &'static [&'static str],
     physical_buttons: &'static [x6_protocol::PhysicalButton],
+    models: &'static [ModelSpec],
     platform: &'static str,
 }
 
@@ -204,6 +221,7 @@ fn get_catalog() -> Catalog {
         mouse_codes: keys::MOUSE_CODES,
         light_modes: &LIGHT_MODES,
         physical_buttons: &x6_protocol::PHYSICAL_BUTTONS,
+        models: &MODEL_SPECS,
         platform: std::env::consts::OS,
     }
 }
@@ -214,13 +232,22 @@ fn get_status(state: State<'_, AppState>) -> Status {
 }
 
 #[tauri::command]
+fn set_model(app: AppHandle, state: State<'_, AppState>, model: MouseModel) -> Status {
+    let mut g = state.inner.lock().unwrap();
+    g.status.model = model;
+    emit_status(&app, &g);
+    g.status.clone()
+}
+
+#[tauri::command]
 fn get_store(state: State<'_, AppState>) -> StoreData {
     state.store.lock().unwrap().data.clone()
 }
 
 #[tauri::command]
 fn save_profile(state: State<'_, AppState>, id: String, profile: Profile) -> Result<(), String> {
-    profile.validate().map_err(|e| e.to_string())?;
+    let model = state.inner.lock().unwrap().status.model;
+    profile.validate_for(model).map_err(|e| e.to_string())?;
     let mut s = state.store.lock().unwrap();
     let e = s.data.profiles.iter_mut().find(|e| e.id == id).ok_or("unknown profile")?;
     e.profile = profile;
@@ -229,10 +256,11 @@ fn save_profile(state: State<'_, AppState>, id: String, profile: Profile) -> Res
 
 #[tauri::command]
 fn create_profile(state: State<'_, AppState>, profile: Option<Profile>, name: String) -> Result<String, String> {
+    let model = state.inner.lock().unwrap().status.model;
     let mut s = state.store.lock().unwrap();
     let id = s.next_id();
-    let mut p = profile.unwrap_or_default();
-    p.validate().map_err(|e| e.to_string())?;
+    let mut p = profile.unwrap_or_else(|| model.default_profile());
+    p.validate_for(model).map_err(|e| e.to_string())?;
     p.name = name;
     s.data.profiles.push(ProfileEntry { id: id.clone(), profile: p });
     s.save()?;
@@ -291,17 +319,17 @@ async fn send_packets(app: &AppHandle, dev: Arc<Device>, pkts: Vec<x6_protocol::
     res.map_err(|e| e.to_string())
 }
 
-/// Write a profile to the mouse. `full = false` sends only changed sections.
 #[tauri::command]
 async fn apply_profile(app: AppHandle, id: String, full: bool) -> Result<usize, String> {
     let state = app.state::<AppState>();
     let dev = current_device(&state)?;
+    let model = state.inner.lock().unwrap().status.model;
     let (profile, last) = {
         let s = state.store.lock().unwrap();
         (s.get(&id).cloned().ok_or("unknown profile")?, s.data.last_applied.clone())
     };
-    profile.validate().map_err(|e| e.to_string())?;
-    let pkts = dev.packets_for(&profile, full, last.as_ref());
+    profile.validate_for(model).map_err(|e| e.to_string())?;
+    let pkts = dev.packets_for_model(&profile, model, full, last.as_ref());
     let n = pkts.len();
     send_packets(&app, dev, pkts).await?;
     let mut s = state.store.lock().unwrap();
@@ -310,35 +338,35 @@ async fn apply_profile(app: AppHandle, id: String, full: bool) -> Result<usize, 
     Ok(n)
 }
 
-/// Factory settings: 0x0C (profile 1 of 1) followed by the default profile,
-/// which is what the official "reset" does.
 #[tauri::command]
 async fn reset_device(app: AppHandle) -> Result<(), String> {
     let state = app.state::<AppState>();
     let dev = current_device(&state)?;
-    let pkts = dev.packets_for(&Profile::default(), true, None);
+    let model = state.inner.lock().unwrap().status.model;
+    let defaults = model.default_profile();
+    let pkts = dev.packets_for_model(&defaults, model, true, None);
     send_packets(&app, dev, pkts).await?;
     let mut s = state.store.lock().unwrap();
     let active = s.data.active.clone();
     if let Some(e) = s.data.profiles.iter_mut().find(|e| e.id == active) {
         let name = e.profile.name.clone();
-        e.profile = Profile { name, ..Profile::default() };
+        e.profile = Profile { name, ..defaults.clone() };
     }
-    s.data.last_applied = Some(Profile::default());
+    s.data.last_applied = Some(defaults);
     s.save()
 }
 
-/// EXPERIMENTAL: read the mouse settings into the active profile.
 #[tauri::command]
 async fn read_from_device(app: AppHandle) -> Result<Profile, String> {
     let state = app.state::<AppState>();
     let dev = current_device(&state)?;
+    let model = state.inner.lock().unwrap().status.model;
     let (id, base) = {
         let s = state.store.lock().unwrap();
-        (s.data.active.clone(), s.get(&s.data.active).cloned().unwrap_or_default())
+        (s.data.active.clone(), s.get(&s.data.active).cloned().unwrap_or_else(|| model.default_profile()))
     };
     set_busy(&app, &state, true);
-    let res = tauri::async_runtime::spawn_blocking(move || dev.read_profile(&base))
+    let res = tauri::async_runtime::spawn_blocking(move || dev.read_profile_for(&base, model))
         .await
         .map_err(|e| e.to_string())?;
     set_busy(&app, &state, false);
@@ -352,7 +380,6 @@ async fn read_from_device(app: AppHandle) -> Result<Profile, String> {
     Ok(p)
 }
 
-/// Linux: install the udev rule with a graphical admin prompt (pkexec).
 #[tauri::command]
 async fn fix_permissions(app: AppHandle) -> Result<(), String> {
     if !cfg!(target_os = "linux") {
@@ -373,15 +400,14 @@ async fn fix_permissions(app: AppHandle) -> Result<(), String> {
     if !out.status.success() {
         return Err(format!("pkexec failed ({}): {}", out.status, String::from_utf8_lossy(&out.stderr).trim()));
     }
-    // Give udev a moment to apply ACLs; hotplug reconnects on its own.
     thread::sleep(Duration::from_millis(800));
     Ok(())
 }
 
-/// Hex dump of what a profile would send (debug panel).
 #[tauri::command]
-fn preview_packets(profile: Profile) -> Vec<(String, String)> {
-    x6_protocol::packets::full_profile(&profile, true)
+fn preview_packets(state: State<'_, AppState>, profile: Profile) -> Vec<(String, String)> {
+    let model = state.inner.lock().unwrap().status.model;
+    x6_protocol::packets::full_profile_for(&profile, model, true)
         .into_iter()
         .map(|p| {
             let wire = x6_protocol::packets::wire_bytes(&p.bytes);
@@ -403,6 +429,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_catalog,
             get_status,
+            set_model,
             get_store,
             save_profile,
             create_profile,
@@ -416,4 +443,25 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::battery_percent;
+
+    #[test]
+    fn stuck_level_on_battery_is_not_reported_as_full() {
+        assert_eq!(battery_percent(None, false, false, 10), None);
+        assert_eq!(battery_percent(Some(100), false, false, 10), None);
+        assert_eq!(battery_percent(Some(60), false, false, 10), Some(60));
+    }
+
+    #[test]
+    fn real_levels_pass_through() {
+        assert_eq!(battery_percent(None, false, false, 7), Some(70));
+        assert_eq!(battery_percent(None, false, true, 4), Some(40));
+        assert_eq!(battery_percent(None, false, true, 10), Some(100));
+        assert_eq!(battery_percent(Some(30), true, false, 10), Some(100));
+        assert_eq!(battery_percent(Some(30), false, false, 0), Some(30));
+    }
 }

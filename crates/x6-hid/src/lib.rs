@@ -16,7 +16,7 @@ pub mod ble;
 use serde::Serialize;
 use x6_protocol::events::StatusReport;
 use x6_protocol::packets::{self, Packet};
-use x6_protocol::Profile;
+use x6_protocol::{MouseModel, Profile};
 
 pub use hid::{discover, Candidate, HidDevice as X6HidDevice, Timing};
 pub use hidapi;
@@ -93,6 +93,7 @@ pub enum Device {
 #[derive(Debug, Clone, Serialize)]
 pub struct DeviceInfo {
     pub link: Link,
+    pub model: Option<MouseModel>,
     pub product: Option<String>,
     pub path: String,
 }
@@ -100,9 +101,19 @@ pub struct DeviceInfo {
 impl Device {
     pub fn info(&self) -> DeviceInfo {
         match self {
-            Self::Hid(d) => DeviceInfo { link: d.info.link, product: d.info.product.clone(), path: d.info.path.clone() },
+            Self::Hid(d) => DeviceInfo {
+                link: d.info.link,
+                model: d.info.model,
+                product: d.info.product.clone(),
+                path: d.info.path.clone(),
+            },
             #[cfg(feature = "ble")]
-            Self::Ble(d) => DeviceInfo { link: Link::Ble, product: Some(d.name.clone()), path: d.address.clone() },
+            Self::Ble(d) => DeviceInfo {
+                link: Link::Ble,
+                model: MouseModel::from_ble_name(&d.name),
+                product: Some(d.name.clone()),
+                path: d.address.clone(),
+            },
         }
     }
 
@@ -118,7 +129,6 @@ impl Device {
         }
     }
 
-    /// Send several reports, reporting progress as (done, total).
     pub fn send_all(&self, pkts: &[Packet], mut progress: impl FnMut(usize, usize)) -> Result<()> {
         for (i, p) in pkts.iter().enumerate() {
             self.send(p)?;
@@ -127,9 +137,11 @@ impl Device {
         Ok(())
     }
 
-    /// Reports to push `p` over this link (BLE uses its own light-mode list
-    /// and never receives the polling report, as in the original).
     pub fn packets_for(&self, p: &Profile, full: bool, last: Option<&Profile>) -> Vec<Packet> {
+        self.packets_for_model(p, self.info().model.unwrap_or(MouseModel::X6), full, last)
+    }
+
+    pub fn packets_for_model(&self, p: &Profile, model: MouseModel, full: bool, last: Option<&Profile>) -> Vec<Packet> {
         let mut p = p.clone();
         let mut last = last.cloned();
         if self.link() == Link::Ble {
@@ -139,8 +151,8 @@ impl Device {
             }
         }
         let mut v = match (&last, full) {
-            (Some(old), false) => packets::diff(old, &p),
-            _ => packets::full_profile(&p, true),
+            (Some(old), false) => packets::diff_for(old, &p, model),
+            _ => packets::full_profile_for(&p, model, true),
         };
         if self.link() == Link::Ble {
             v.retain(|k| k.report_id() != 0x06);
@@ -148,12 +160,13 @@ impl Device {
         v
     }
 
-    /// EXPERIMENTAL: read the current DPI/lighting/polling/buttons from the
-    /// mouse into a copy of `base`. Not done by the official app; repeated
-    /// reads have been reported to stall the receiver for ~1 minute.
     pub fn read_profile(&self, base: &Profile) -> Result<Profile> {
+        self.read_profile_for(base, self.info().model.unwrap_or(MouseModel::X6))
+    }
+
+    pub fn read_profile_for(&self, base: &Profile, model: MouseModel) -> Result<Profile> {
         match self {
-            Self::Hid(d) => d.read_profile(base),
+            Self::Hid(d) => d.read_profile_for(base, model),
             #[cfg(feature = "ble")]
             Self::Ble(_) => Err(Error::Unsupported(Link::Ble)),
         }

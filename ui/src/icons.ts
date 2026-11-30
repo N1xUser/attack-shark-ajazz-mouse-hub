@@ -1,4 +1,4 @@
-// Inline SVG icons (stroke-based, 24x24), original artwork.
+import type { PhysicalButton } from "./types";
 
 const svg = (body: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -41,20 +41,31 @@ export const logoSvg = `<svg viewBox="0 0 32 32" aria-hidden="true">
   <path d="M14.5 16.5h3v3h-3z" fill="var(--logo-led, #5ee7ff)"/>
 </svg>`;
 
-const ZONES: { slot: number; n: number; zone: [number, number, number, number]; badge: [number, number] }[] = [
-  { slot: 0, n: 1, zone: [17, 10, 28, 35], badge: [30, 28] },
-  { slot: 1, n: 2, zone: [55, 10, 28, 35], badge: [70, 28] },
-  { slot: 2, n: 3, zone: [44, 14, 12, 16], badge: [50, 5] },
-  { slot: 4, n: 6, zone: [46, 37.5, 8, 6.5], badge: [62, 40.5] },
-  { slot: 5, n: 7, zone: [46, 45, 8, 6.5], badge: [62, 48] },
-  { slot: 6, n: 4, zone: [11, 35, 6, 13], badge: [3, 41] },
-  { slot: 7, n: 5, zone: [11, 49, 6, 13], badge: [3, 55] },
-];
+const SLOT_COORDS: Record<number, { zone: [number, number, number, number]; badge: [number, number] }> = {
+  0: { zone: [17, 10, 28, 35], badge: [30, 28] },
+  1: { zone: [55, 10, 28, 35], badge: [70, 28] },
+  2: { zone: [44, 14, 12, 16], badge: [50, 5] },
+  3: { zone: [46, 37.5, 8, 8], badge: [62, 41.5] },
+  4: { zone: [46, 37.5, 8, 6.5], badge: [62, 40.5] },
+  5: { zone: [46, 45, 8, 6.5], badge: [62, 48] },
+  6: { zone: [11, 35, 6, 13], badge: [3, 41] },
+  7: { zone: [11, 49, 6, 13], badge: [3, 55] },
+};
 
-export const mouseArt = (sel: number | null, ledColor = "#5ee7ff") => `
+export const mouseArt = (
+  sel: number | null,
+  ledColor = "#5ee7ff",
+  buttons: PhysicalButton[] = [],
+  modelName = "Attack Shark",
+) => {
+  const zones = buttons
+    .filter((b) => b.slot in SLOT_COORDS)
+    .map((b) => ({ slot: b.slot, n: b.number, ...SLOT_COORDS[b.slot] }));
+  return `
 <div class="mouse-art">
-  <img src="${mousePhoto}" alt="X6" draggable="false"/>
+  <img src="${mousePhoto}" alt="${modelName}" draggable="false"/>
   <i class="led" style="--led:${ledColor}"></i>
-  ${ZONES.map((z) => `<span class="zone ${sel === z.slot ? "on" : ""}" data-slot="${z.slot}" style="left:${z.zone[0]}%;top:${z.zone[1]}%;width:${z.zone[2]}%;height:${z.zone[3]}%"></span>`).join("")}
-  ${ZONES.map((z) => `<span class="badge ${sel === z.slot ? "on" : ""}" data-slot="${z.slot}" style="left:${z.badge[0]}%;top:${z.badge[1]}%">${z.n}</span>`).join("")}
+  ${zones.map((z) => `<span class="zone ${sel === z.slot ? "on" : ""}" data-slot="${z.slot}" style="left:${z.zone[0]}%;top:${z.zone[1]}%;width:${z.zone[2]}%;height:${z.zone[3]}%"></span>`).join("")}
+  ${zones.map((z) => `<span class="badge ${sel === z.slot ? "on" : ""}" data-slot="${z.slot}" style="left:${z.badge[0]}%;top:${z.badge[1]}%">${z.n}</span>`).join("")}
 </div>`;
+};

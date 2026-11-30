@@ -18,6 +18,7 @@
 use serde::Serialize;
 
 use crate::actions::ButtonAction;
+use crate::model::{paw3311_decode_stage, paw3311_encode_stage, DpiEncoding, MouseModel};
 use crate::profile::{Macro, PollingRate, Profile, Rgb};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -106,36 +107,79 @@ pub fn profile_select() -> Packet {
 }
 
 pub fn dpi(p: &Profile) -> Packet {
+    dpi_for(p, MouseModel::X6)
+}
+
+pub fn dpi_for(p: &Profile, model: MouseModel) -> Packet {
     let mut b = vec![0u8; 0x38];
     b[0] = 0x04;
     b[1] = 0x38;
     b[2] = 0x01;
     let s = &p.sensor;
-    // Official app: angle snap in byte 3 and 6, lift-off never sent. The
-    // high nibble of byte 3 holds lift-off (community); with the default 0 the
-    // bytes are identical to the official ones.
-    b[3] = (s.lift_off & 0x0F) << 4 | s.angle_snap as u8;
-    b[4] = s.ripple_control as u8;
-    b[5] = p
+    let enabled_mask = p
         .dpi
         .stages
         .iter()
         .enumerate()
         .fold(0u8, |m, (i, st)| if st.enabled { m | (1 << i) } else { m });
-    b[6] = s.angle_snap as u8;
-    b[7] = s.motion_sync as u8;
-    for (i, st) in p.dpi.stages.iter().enumerate() {
-        let w = (st.dpi / crate::profile::DPI_STEP).saturating_sub(1);
-        b[8 + i] = w as u8;
-        b[16 + i] = (w >> 8) as u8;
+    b[5] = enabled_mask;
+
+    match model.dpi_encoding() {
+        DpiEncoding::Linear26k => {
+            b[3] = (s.lift_off & 0x0F) << 4 | s.angle_snap as u8;
+            b[4] = s.ripple_control as u8;
+            b[6] = s.angle_snap as u8;
+            b[7] = s.motion_sync as u8;
+            for (i, st) in p.dpi.stages.iter().enumerate() {
+                let w = (st.dpi.min(26_000) / crate::profile::DPI_STEP).saturating_sub(1);
+                b[8 + i] = w as u8;
+                b[16 + i] = (w >> 8) as u8;
+            }
+            b[49] = 0x01;
+        }
+        DpiEncoding::Split40k => {
+            b[3] = (s.lift_off & 0x0F) << 4 | s.ripple_control as u8;
+            b[4] = (s.angle_snap as u8) << 4 | s.motion_sync as u8;
+            let mut over_26k = 0u8;
+            for (i, st) in p.dpi.stages.iter().enumerate() {
+                let d = st.dpi.clamp(50, 40_000);
+                let w = if d > 26_000 {
+                    over_26k |= 1 << i;
+                    (d / 100).saturating_sub(1)
+                } else {
+                    (d / 50).saturating_sub(1)
+                };
+                b[8 + i] = w as u8;
+                b[16 + i] = (w >> 8) as u8;
+            }
+            b[6] = over_26k;
+            b[7] = 0;
+            b[49] = 0x02;
+        }
+        DpiEncoding::Paw3311 { max_dpi } => {
+            b[3] = s.angle_snap as u8;
+            b[4] = s.ripple_control as u8;
+            let mut over_12k = 0u8;
+            for (i, st) in p.dpi.stages.iter().enumerate() {
+                let (lo, hi, is_over) = paw3311_encode_stage(st.dpi, max_dpi);
+                if is_over {
+                    over_12k |= 1 << i;
+                }
+                b[8 + i] = lo;
+                b[16 + i] = hi;
+            }
+            b[6] = over_12k;
+            b[7] = over_12k;
+            b[49] = 0x02;
+        }
     }
+
     b[24] = p.dpi.current + 1;
     for (i, st) in p.dpi.stages.iter().enumerate() {
         b[25 + 3 * i] = st.color.r;
         b[26 + 3 * i] = st.color.g;
         b[27 + 3 * i] = st.color.b;
     }
-    b[49] = 0x01; // DPI indicator; official value
     put_checksum(&mut b, 3..50, 50);
     Packet { section: Section::Dpi, bytes: b }
 }
@@ -254,14 +298,16 @@ pub fn macro_chunks(report: &Packet, wireless: bool) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// All reports needed to push a full profile, in the official sync order
-/// (0x0C, 0x04, 0x05, 0x06, 0x08, macros).
 pub fn full_profile(p: &Profile, with_profile_select: bool) -> Vec<Packet> {
+    full_profile_for(p, MouseModel::X6, with_profile_select)
+}
+
+pub fn full_profile_for(p: &Profile, model: MouseModel, with_profile_select: bool) -> Vec<Packet> {
     let mut v = Vec::new();
     if with_profile_select {
         v.push(profile_select());
     }
-    v.push(dpi(p));
+    v.push(dpi_for(p, model));
     v.push(lighting(p));
     v.push(polling(p));
     v.push(key_map(p));
@@ -278,11 +324,14 @@ pub fn macros(p: &Profile) -> Vec<Packet> {
         .collect()
 }
 
-/// Reports whose content differs between `old` and `new`.
 pub fn diff(old: &Profile, new: &Profile) -> Vec<Packet> {
+    diff_for(old, new, MouseModel::X6)
+}
+
+pub fn diff_for(old: &Profile, new: &Profile, model: MouseModel) -> Vec<Packet> {
     let mut v = Vec::new();
-    if dpi(old).bytes != dpi(new).bytes {
-        v.push(dpi(new));
+    if dpi_for(old, model).bytes != dpi_for(new, model).bytes {
+        v.push(dpi_for(new, model));
     }
     if lighting(old).bytes != lighting(new).bytes {
         v.push(lighting(new));
@@ -328,23 +377,54 @@ pub enum DecodeError {
     Checksum(u8),
 }
 
-/// Apply a DPI report (0x04) read from the device onto `p`.
 pub fn decode_dpi(b: &[u8], p: &mut Profile) -> Result<(), DecodeError> {
+    decode_dpi_for(b, p, MouseModel::X6)
+}
+
+pub fn decode_dpi_for(b: &[u8], p: &mut Profile, model: MouseModel) -> Result<(), DecodeError> {
     if b.len() < 52 || b[0] != 0x04 {
         return Err(DecodeError::Shape(0x04));
     }
     if !checksum_ok(b, 3..50, 50) {
         return Err(DecodeError::Checksum(0x04));
     }
-    p.sensor.lift_off = (b[3] >> 4).min(1);
-    p.sensor.angle_snap = b[3] & 1 != 0;
-    p.sensor.ripple_control = b[4] & 1 != 0;
-    p.sensor.motion_sync = b[7] & 1 != 0;
-    for (i, st) in p.dpi.stages.iter_mut().enumerate() {
-        st.enabled = b[5] & (1 << i) != 0;
-        let w = b[8 + i] as u16 | (b[16 + i] as u16) << 8;
-        st.dpi = ((w + 1) * crate::profile::DPI_STEP).clamp(crate::profile::DPI_MIN, crate::profile::DPI_MAX);
-        st.color = Rgb::new(b[25 + 3 * i], b[26 + 3 * i], b[27 + 3 * i]);
+    match model.dpi_encoding() {
+        DpiEncoding::Linear26k => {
+            p.sensor.lift_off = (b[3] >> 4).min(1);
+            p.sensor.angle_snap = b[3] & 1 != 0;
+            p.sensor.ripple_control = b[4] & 1 != 0;
+            p.sensor.motion_sync = b[7] & 1 != 0;
+            for (i, st) in p.dpi.stages.iter_mut().enumerate() {
+                st.enabled = b[5] & (1 << i) != 0;
+                let w = b[8 + i] as u16 | (b[16 + i] as u16) << 8;
+                st.dpi = ((w + 1) * crate::profile::DPI_STEP).clamp(crate::profile::DPI_MIN, crate::profile::DPI_MAX);
+                st.color = Rgb::new(b[25 + 3 * i], b[26 + 3 * i], b[27 + 3 * i]);
+            }
+        }
+        DpiEncoding::Split40k => {
+            p.sensor.lift_off = (b[3] >> 4).min(1);
+            p.sensor.ripple_control = b[3] & 1 != 0;
+            p.sensor.angle_snap = (b[4] >> 4) & 1 != 0;
+            p.sensor.motion_sync = b[4] & 1 != 0;
+            for (i, st) in p.dpi.stages.iter_mut().enumerate() {
+                st.enabled = b[5] & (1 << i) != 0;
+                let w = b[8 + i] as u16 | (b[16 + i] as u16) << 8;
+                let over = b[6] & (1 << i) != 0;
+                let raw = if over { (w + 1) * 100 } else { (w + 1) * 50 };
+                st.dpi = raw.clamp(50, 40_000);
+                st.color = Rgb::new(b[25 + 3 * i], b[26 + 3 * i], b[27 + 3 * i]);
+            }
+        }
+        DpiEncoding::Paw3311 { max_dpi } => {
+            p.sensor.angle_snap = b[3] & 1 != 0;
+            p.sensor.ripple_control = b[4] & 1 != 0;
+            for (i, st) in p.dpi.stages.iter_mut().enumerate() {
+                st.enabled = b[5] & (1 << i) != 0;
+                let over = b[6] & (1 << i) != 0;
+                st.dpi = paw3311_decode_stage(b[8 + i], b[16 + i], over, max_dpi);
+                st.color = Rgb::new(b[25 + 3 * i], b[26 + 3 * i], b[27 + 3 * i]);
+            }
+        }
     }
     p.dpi.current = b[24].saturating_sub(1).min(7);
     Ok(())
@@ -515,5 +595,89 @@ mod tests {
     #[test]
     fn read_request_shape() {
         assert_eq!(read_request(0x04, 1), vec![0xA0, 0x04, 0x38, 0, 1, 0, 0, 0]);
+    }
+
+    #[test]
+    fn x1_dpi_split_40k_roundtrip() {
+        let mut p = MouseModel::X1.default_profile();
+        p.dpi.stages[0].dpi = 800;
+        p.dpi.stages[1].dpi = 26_000;
+        p.dpi.stages[2].dpi = 26_100;
+        p.dpi.stages[3].dpi = 40_000;
+        p.sensor.lift_off = 1;
+        p.sensor.ripple_control = true;
+        p.sensor.angle_snap = true;
+        p.sensor.motion_sync = true;
+
+        let pkt = dpi_for(&p, MouseModel::X1);
+        assert_eq!(pkt.bytes[3], 0x11);
+        assert_eq!(pkt.bytes[4], 0x11);
+        assert_eq!(pkt.bytes[6], 0b0000_1100);
+        assert_eq!(pkt.bytes[7], 0x00);
+        assert_eq!(pkt.bytes[49], 0x02);
+        assert_eq!(pkt.bytes[8] as u16 | ((pkt.bytes[16] as u16) << 8), 15);
+        assert_eq!(pkt.bytes[9] as u16 | ((pkt.bytes[17] as u16) << 8), 519);
+        assert_eq!(pkt.bytes[10] as u16 | ((pkt.bytes[18] as u16) << 8), 260);
+        assert_eq!(pkt.bytes[11] as u16 | ((pkt.bytes[19] as u16) << 8), 399);
+
+        let mut q = MouseModel::X1.default_profile();
+        decode_dpi_for(&wire_bytes(&pkt.bytes), &mut q, MouseModel::X1).unwrap();
+        assert_eq!(q.dpi.stages[0].dpi, 800);
+        assert_eq!(q.dpi.stages[1].dpi, 26_000);
+        assert_eq!(q.dpi.stages[2].dpi, 26_100);
+        assert_eq!(q.dpi.stages[3].dpi, 40_000);
+        assert_eq!(q.sensor.lift_off, 1);
+        assert!(q.sensor.ripple_control);
+        assert!(q.sensor.angle_snap);
+        assert!(q.sensor.motion_sync);
+    }
+
+    #[test]
+    fn x11_paw3311_dpi_roundtrip() {
+        let mut p = MouseModel::X11.default_profile();
+        p.dpi.stages[0].dpi = 800;
+        p.dpi.stages[1].dpi = 10_000;
+        p.dpi.stages[2].dpi = 11_000;
+        p.dpi.stages[3].dpi = 15_000;
+        p.dpi.stages[4].dpi = 22_000;
+        p.sensor.angle_snap = true;
+        p.sensor.ripple_control = true;
+
+        let pkt = dpi_for(&p, MouseModel::X11);
+        assert_eq!(pkt.bytes[3], 1);
+        assert_eq!(pkt.bytes[4], 1);
+        assert_eq!(pkt.bytes[6], 0b0011_1000);
+        assert_eq!(pkt.bytes[7], 0b0011_1000);
+        assert_eq!(pkt.bytes[49], 0x02);
+        assert_eq!(pkt.bytes[8], 18);
+        assert_eq!(pkt.bytes[16], 0);
+        assert_eq!(pkt.bytes[10], 129);
+        assert_eq!(pkt.bytes[18], 1);
+
+        let mut q = MouseModel::X11.default_profile();
+        decode_dpi_for(&wire_bytes(&pkt.bytes), &mut q, MouseModel::X11).unwrap();
+        assert_eq!(q.dpi.stages[0].dpi, 800);
+        assert_eq!(q.dpi.stages[1].dpi, 10_000);
+        assert_eq!(q.dpi.stages[2].dpi, 11_000);
+        assert_eq!(q.dpi.stages[3].dpi, 15_000);
+        assert_eq!(q.dpi.stages[4].dpi, 22_000);
+        assert!(q.sensor.angle_snap);
+        assert!(q.sensor.ripple_control);
+    }
+
+    #[test]
+    fn model_identification_matches_observed_ids() {
+        assert_eq!(MouseModel::from_wired_pid(0xFA55), Some(MouseModel::X11));
+        assert_eq!(MouseModel::from_wired_pid(0x2111), Some(MouseModel::X1));
+        assert_eq!(MouseModel::from_wired_pid(0x211D), Some(MouseModel::X11Pro));
+        assert_eq!(MouseModel::from_wired_pid(0x2125), Some(MouseModel::X11Se));
+        assert_eq!(MouseModel::from_wired_pid(0xFA61), Some(MouseModel::X6));
+        assert_eq!(MouseModel::from_wired_pid(0x2055), Some(MouseModel::X6));
+        assert_eq!(MouseModel::from_device_id(0x55), Some(MouseModel::X11));
+        assert_eq!(MouseModel::from_device_id(0xB1), Some(MouseModel::X1));
+        assert_eq!(MouseModel::from_device_id(0xBE), Some(MouseModel::X11Pro));
+        assert_eq!(MouseModel::from_device_id(0x07), Some(MouseModel::X11Se));
+        assert_eq!(MouseModel::from_device_id(0x85), Some(MouseModel::X6));
+        assert_eq!(MouseModel::from_device_id(0x10), Some(MouseModel::X6));
     }
 }

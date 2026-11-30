@@ -1,6 +1,6 @@
 [package]
 name = "x6-control"
-description = "Open-source configurator for the Attack Shark X6 mouse"
+description = "Open-source configurator for Attack Shark mice (X6, X11, X1, X11 Pro, X11 SE)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
