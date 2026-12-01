@@ -33,7 +33,7 @@ jobs:
         run: npm run tauri build -- --ci --bundles deb,rpm,appimage
       - uses: actions/upload-artifact@v4
         with:
-          name: attack-shark-mouse-hub-linux-x64
+          name: openmouse-hub-linux-x64
           path: |
             target/release/bundle/deb/*.deb
             target/release/bundle/rpm/*.rpm
@@ -61,7 +61,7 @@ jobs:
       - run: npm run tauri build -- --ci --bundles nsis
       - uses: actions/upload-artifact@v4
         with:
-          name: attack-shark-mouse-hub-windows-x64
+          name: openmouse-hub-windows-x64
           path: target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
       - name: Upload Windows installer to Release

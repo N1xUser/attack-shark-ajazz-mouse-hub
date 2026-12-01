@@ -1,7 +1,7 @@
 type Dict = Record<string, string>;
 
 const es: Dict = {
-  app_title: "Attack Shark Mouse Hub",
+  app_title: "OpenMouse HUB",
   app_subtitle: "X6 / X11 / X1",
   model_label: "Modelo",
   link_wired: "Cable USB", link_dongle: "Receptor 2.4 GHz", link_ble: "Bluetooth",
@@ -59,7 +59,7 @@ const es: Dict = {
 };
 
 const en: Dict = {
-  app_title: "Attack Shark Mouse Hub",
+  app_title: "OpenMouse HUB",
   app_subtitle: "X6 / X11 / X1",
   model_label: "Model",
   link_wired: "USB cable", link_dongle: "2.4 GHz receiver", link_ble: "Bluetooth",

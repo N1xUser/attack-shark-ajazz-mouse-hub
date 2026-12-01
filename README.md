@@ -1,6 +1,6 @@
-# Attack Shark Mouse Hub
+# OpenMouse HUB
 
-![Attack Shark Mouse Hub showcase](docs/showcase.png)
+![OpenMouse HUB showcase](docs/showcase.png)
 
 An open-source replacement for the official **Attack Shark** desktop software on Windows and Linux. Supports **Attack Shark X6**, **X11**, **X1**, **X11 Pro**, and **X11 SE** over USB cable, the 2.4 GHz receiver, and Bluetooth LE.
 
