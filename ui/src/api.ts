@@ -38,6 +38,9 @@ export const api = {
   apply: (id: string, full: boolean) => call<number>("apply_profile", { id, full }),
   reset: () => call<void>("reset_device"),
   readFromDevice: () => call<Profile>("read_from_device"),
+  syncDockClock: (year: number, month: number, day: number, hour: number, minute: number, second: number) =>
+    call<void>("sync_dock_clock", { year, month, day, hour, minute, second }),
+  uploadDockImage: (slot: number, rgba: number[]) => call<number>("upload_dock_image", { slot, rgba }),
   fixPermissions: () => call<void>("fix_permissions"),
   preview: (profile: Profile) => call<[string, string][]>("preview_packets", { profile }),
 };

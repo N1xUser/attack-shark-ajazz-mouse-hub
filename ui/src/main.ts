@@ -12,7 +12,7 @@ import { mountGhostFibers } from "./fx/ghostFibers.js";
 import { mountLetterGlitch } from "./fx/letterGlitch.js";
 import type { ButtonAction, ButtonBinding, Catalog, Macro, ModelSpec, MouseModel, PollingRate, Profile, Status, StoreData } from "./types";
 
-const VIEWS = ["buttons", "lighting", "performance", "power", "profiles", "advanced"] as const;
+const VIEWS = ["buttons", "lighting", "dock", "performance", "power", "profiles", "advanced"] as const;
 type View = (typeof VIEWS)[number];
 const VIEW_KEY = "asmh-view";
 const savedView = (): View => {
@@ -32,6 +32,9 @@ const S = {
   showHidden: false,
   dirty: false,
   progress: null as null | { done: number; total: number },
+  dockSlot: 0,
+  dockRgba: null as number[] | null,
+  dockPreview: null as string | null,
 };
 
 const STATIC_MODES = [1, 9];
@@ -72,6 +75,9 @@ function syncProfileToModel(spec: ModelSpec) {
   if (spec.max_polling_hz <= 1000 && (S.profile.polling === "hz2000" || S.profile.polling === "hz4000" || S.profile.polling === "hz8000")) {
     S.profile.polling = "hz1000";
     adjusted = true;
+  }
+  if (!spec.has_dock_screen && S.view === "dock") {
+    S.view = "buttons";
   }
   if (adjusted) {
     changed(false);
@@ -230,9 +236,13 @@ function chooseView(v: View) {
 function renderLeft() {
   menu?.destroy();
   const item = (value: View, key: string) => ({ value, label: t(key), icon: icons[value] });
+  const deviceItems = [item("buttons", "tab_buttons"), item("lighting", "tab_lighting")];
+  if (activeSpec().has_dock_screen) {
+    deviceItems.push(item("dock", "tab_dock"));
+  }
   menu = createBranchedMenu({
     items: [
-      { label: t("menu_device"), children: [item("buttons", "tab_buttons"), item("lighting", "tab_lighting")] },
+      { label: t("menu_device"), children: deviceItems },
       { label: t("menu_tuning"), children: [item("performance", "tab_performance"), item("power", "tab_power")] },
       { label: t("menu_system"), children: [item("profiles", "tab_profiles"), item("advanced", "tab_advanced")] },
     ],
@@ -263,7 +273,7 @@ function renderPanel() {
   const scrollTop = colMid.scrollTop;
   const views: Record<View, () => HTMLElement> = {
     buttons: () => h("div", { class: "buttons-view" }, viewMouse(), panel(null, null, viewButtons())),
-    lighting: viewLighting, performance: viewPerformance, power: viewPower, profiles: viewProfiles, advanced: viewAdvanced,
+    lighting: viewLighting, dock: viewDock, performance: viewPerformance, power: viewPower, profiles: viewProfiles, advanced: viewAdvanced,
   };
   const banner = permissionBanner();
   colMid.replaceChildren(...(banner ? [banner] : []), views[S.view](), viewDpi());
@@ -533,6 +543,132 @@ function viewButtons() {
             h("div", { class: "slot-list dim" }, ...hidden.map((i) => row(i, String(i + 1), `${t("slot")} ${i + 1}`)))] : null,
         ),
       ),
+  );
+}
+
+function viewDock() {
+  const spec = activeSpec();
+  const w = spec.dock_screen_width || 128;
+  const hPx = spec.dock_screen_height || 128;
+  const slots = spec.dock_screen_slots || 5;
+  const ready = S.status.dock_connected || api.isMock;
+  const busy = S.status.busy;
+
+  const fileInput = h("input", {
+    type: "file",
+    accept: "image/*",
+    style: "display:none",
+    onchange: (e: Event) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = hPx;
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, w, hPx);
+        const scale = Math.max(w / img.width, hPx / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, (w - dw) / 2, (hPx - dh) / 2, dw, dh);
+        const data = ctx.getImageData(0, 0, w, hPx).data;
+        S.dockRgba = Array.from(data);
+        S.dockPreview = canvas.toDataURL("image/png");
+        URL.revokeObjectURL(url);
+        renderPanel();
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        toast("invalid image", "err");
+      };
+      img.src = url;
+    },
+  }) as HTMLInputElement;
+
+  const slotOpts = Array.from({ length: slots }, (_, i) => ({
+    value: i,
+    label: `${i + 1}`,
+  }));
+
+  return h("div", { class: "dock-view" },
+    panel(t("dock_title"), `${w}x${hPx} RGB565`,
+      h("div", { class: "dock-status" },
+        h("i", { class: `mark ${ready ? "ok" : "warn"}` }),
+        h("span", {}, ready ? t("dock_connected") : t("dock_disconnected")),
+      ),
+      h("div", { class: "rule" }),
+      h("div", { class: "dock-section" },
+        h("div", { class: "dock-section-info" },
+          h("strong", {}, t("dock_clock_title")),
+          h("p", { class: "note" }, t("dock_clock_note")),
+        ),
+        h("button", {
+          type: "button",
+          class: "primary",
+          disabled: !ready || busy,
+          onclick: async () => {
+            const now = new Date();
+            try {
+              await api.syncDockClock(
+                now.getFullYear(),
+                now.getMonth() + 1,
+                now.getDate(),
+                now.getHours(),
+                now.getMinutes(),
+                now.getSeconds(),
+              );
+              logCmd("dock_clock", `dock clock --sync ${now.toTimeString().slice(0, 8)}`);
+              toast(t("dock_clock_ok"));
+            } catch (err) {
+              toast(String(err), "err");
+            }
+          },
+        }, t("dock_clock_btn")),
+      ),
+      h("div", { class: "rule" }),
+      h("div", { class: "dock-img-grid" },
+        h("div", { class: "dock-preview-box", style: `width:${w}px;height:${hPx}px` },
+          S.dockPreview
+            ? h("img", { src: S.dockPreview, width: w, height: hPx, alt: "dock preview" })
+            : h("span", { class: "note" }, `${w}x${hPx}`),
+        ),
+        h("div", { class: "dock-img-controls" },
+          h("strong", {}, t("dock_img_title")),
+          h("p", { class: "note" }, t("dock_img_note")),
+          segmented({
+            label: t("dock_slot"),
+            options: slotOpts,
+            value: S.dockSlot,
+            onChange: (v: number) => { S.dockSlot = v; renderPanel(); },
+          }),
+          h("div", { class: "dock-actions" },
+            fileInput,
+            h("button", { type: "button", class: "ghost", disabled: busy, onclick: () => fileInput.click() }, icon("upload"), t("dock_pick_btn")),
+            h("button", {
+              type: "button",
+              class: "primary",
+              disabled: !ready || busy || !S.dockRgba,
+              onclick: async () => {
+                if (!S.dockRgba) {
+                  toast(t("dock_no_image"), "err");
+                  return;
+                }
+                try {
+                  const chunks = await api.uploadDockImage(S.dockSlot, S.dockRgba);
+                  logCmd("dock_img", `dock image --slot ${S.dockSlot + 1} --chunks ${chunks}`);
+                  toast(t("dock_upload_ok"));
+                } catch (err) {
+                  toast(String(err), "err");
+                }
+              },
+            }, icon("check"), t("dock_upload_btn")),
+          ),
+        ),
+      ),
+    ),
   );
 }
 

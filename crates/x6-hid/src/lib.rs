@@ -18,7 +18,7 @@ use x6_protocol::events::StatusReport;
 use x6_protocol::packets::{self, Packet};
 use x6_protocol::{MouseModel, Profile};
 
-pub use hid::{discover, Candidate, HidDevice as X6HidDevice, Timing};
+pub use hid::{discover, discover_dock, sync_dock_clock, upload_dock_image, Candidate, HidDevice as X6HidDevice, Timing};
 pub use hidapi;
 
 #[derive(Debug, thiserror::Error)]

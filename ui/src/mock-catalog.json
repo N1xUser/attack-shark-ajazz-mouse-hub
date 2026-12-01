@@ -833,6 +833,9 @@
         16,
         133
       ],
+      "dock_screen_height": 0,
+      "dock_screen_slots": 0,
+      "dock_screen_width": 0,
       "dongle_pids": [
         64096
       ],
@@ -841,6 +844,7 @@
       "dpi_split": 26000,
       "dpi_step_high": 50,
       "dpi_step_low": 50,
+      "has_dock_screen": false,
       "has_lod": true,
       "has_motion_sync": true,
       "id": "x6",
@@ -901,6 +905,9 @@
       "device_ids": [
         85
       ],
+      "dock_screen_height": 0,
+      "dock_screen_slots": 0,
+      "dock_screen_width": 0,
       "dongle_pids": [
         64096
       ],
@@ -909,6 +916,7 @@
       "dpi_split": 10000,
       "dpi_step_high": 100,
       "dpi_step_low": 50,
+      "has_dock_screen": false,
       "has_lod": false,
       "has_motion_sync": false,
       "id": "x11",
@@ -958,6 +966,9 @@
       "device_ids": [
         177
       ],
+      "dock_screen_height": 0,
+      "dock_screen_slots": 0,
+      "dock_screen_width": 0,
       "dongle_pids": [
         64096
       ],
@@ -966,6 +977,7 @@
       "dpi_split": 26000,
       "dpi_step_high": 100,
       "dpi_step_low": 50,
+      "has_dock_screen": false,
       "has_lod": true,
       "has_motion_sync": true,
       "id": "x1",
@@ -1020,6 +1032,9 @@
       "device_ids": [
         190
       ],
+      "dock_screen_height": 0,
+      "dock_screen_slots": 0,
+      "dock_screen_width": 0,
       "dongle_pids": [
         64096
       ],
@@ -1028,6 +1043,7 @@
       "dpi_split": 10000,
       "dpi_step_high": 100,
       "dpi_step_low": 50,
+      "has_dock_screen": false,
       "has_lod": false,
       "has_motion_sync": false,
       "id": "x11_pro",
@@ -1077,6 +1093,9 @@
       "device_ids": [
         7
       ],
+      "dock_screen_height": 0,
+      "dock_screen_slots": 0,
+      "dock_screen_width": 0,
       "dongle_pids": [
         64096
       ],
@@ -1085,6 +1104,7 @@
       "dpi_split": 10000,
       "dpi_step_high": 100,
       "dpi_step_low": 50,
+      "has_dock_screen": false,
       "has_lod": false,
       "has_motion_sync": false,
       "id": "x11_se",
@@ -1130,6 +1150,9 @@
     {
       "ble_pids": [],
       "device_ids": [],
+      "dock_screen_height": 0,
+      "dock_screen_slots": 0,
+      "dock_screen_width": 0,
       "dongle_pids": [
         23599,
         23343
@@ -1139,6 +1162,7 @@
       "dpi_split": 26000,
       "dpi_step_high": 50,
       "dpi_step_low": 50,
+      "has_dock_screen": false,
       "has_lod": true,
       "has_motion_sync": true,
       "id": "aj159",
@@ -1193,6 +1217,9 @@
     {
       "ble_pids": [],
       "device_ids": [],
+      "dock_screen_height": 0,
+      "dock_screen_slots": 0,
+      "dock_screen_width": 0,
       "dongle_pids": [
         20488
       ],
@@ -1201,6 +1228,7 @@
       "dpi_split": 32000,
       "dpi_step_high": 50,
       "dpi_step_low": 50,
+      "has_dock_screen": false,
       "has_lod": true,
       "has_motion_sync": true,
       "id": "aj159_pro",
@@ -1246,6 +1274,9 @@
     {
       "ble_pids": [],
       "device_ids": [],
+      "dock_screen_height": 128,
+      "dock_screen_slots": 5,
+      "dock_screen_width": 128,
       "dongle_pids": [
         20488
       ],
@@ -1254,6 +1285,7 @@
       "dpi_split": 42000,
       "dpi_step_high": 50,
       "dpi_step_low": 50,
+      "has_dock_screen": true,
       "has_lod": true,
       "has_motion_sync": true,
       "id": "aj159_apex",

@@ -9,9 +9,9 @@ const permMode = typeof location !== "undefined" && location.search.includes("pe
 
 let status: Status = permMode
   ? { connected: false, link: null, model: "x11", detected_model: null, product: null, device_id: null, battery: null, charging: false, dpi_stage: null,
-      busy: false, needs_permission: true, error: "failed to open device with path /dev/hidraw2: Permission denied (os error 13)" }
+      busy: false, dock_connected: false, needs_permission: true, error: "failed to open device with path /dev/hidraw2: Permission denied (os error 13)" }
   : { connected: true, link: "dongle", model: "x11", detected_model: "x11", product: "2.4G Wireless Device", device_id: 0x55, battery: 70, charging: false,
-      dpi_stage: 1, busy: false, needs_permission: false, error: null };
+      dpi_stage: 1, busy: false, dock_connected: true, needs_permission: false, error: null };
 
 const store: StoreData = {
   active: "p1",
@@ -61,6 +61,18 @@ export const mock = {
         return r(5);
       }
       case "read_from_device": return r(store.profiles.find((p) => p.id === store.active)!.profile);
+      case "sync_dock_clock":
+        await new Promise((res) => setTimeout(res, 150));
+        return r(null);
+      case "upload_dock_image": {
+        status = { ...status, busy: true }; emit("device-status", status);
+        for (let i = 1; i <= 10; i++) {
+          await new Promise((res) => setTimeout(res, 80));
+          emit("apply-progress", { done: i, total: 10 });
+        }
+        status = { ...status, busy: false }; emit("device-status", status);
+        return r(586);
+      }
       case "fix_permissions":
         await new Promise((res) => setTimeout(res, 600));
         status = { ...status, needs_permission: false, error: null, connected: true, link: "dongle", battery: 80 };

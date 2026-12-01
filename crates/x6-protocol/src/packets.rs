@@ -32,6 +32,9 @@ pub enum Section {
     KeyMap,
     /// Macro for button slot (0-based).
     Macro(u8),
+    DockClock,
+    DockImageHeader,
+    DockImageChunk,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -383,6 +386,93 @@ pub fn royuan_polling(p: &Profile) -> Packet {
     u[2] = p.polling.royuan_code();
     royuan_bit7_checksum(&mut u);
     royuan_wrap(u, Section::Polling)
+}
+
+pub fn royuan_dock_clock(year: u16, month: u8, day: u8, hour: u8, minute: u8, second: u8) -> Packet {
+    let mut u = [0u8; 64];
+    u[0] = 0x28;
+    u[8] = (year >> 8) as u8;
+    u[9] = (year & 0xFF) as u8;
+    u[10] = month.clamp(1, 12);
+    u[11] = day.clamp(1, 31);
+    u[12] = hour.min(23);
+    u[13] = minute.min(59);
+    u[14] = second.min(59);
+    royuan_bit7_checksum(&mut u);
+    royuan_wrap(u, Section::DockClock)
+}
+
+pub fn encode_rgb565_column_major(rgba: &[u8], width: u16, height: u16) -> Vec<u8> {
+    let w = width as usize;
+    let h = height as usize;
+    let mut out = Vec::with_capacity(w * h * 2);
+    for x in 0..w {
+        for y in 0..h {
+            let idx = (y * w + x) * 4;
+            let (r, g, b) = if idx + 2 < rgba.len() {
+                (rgba[idx] as u16, rgba[idx + 1] as u16, rgba[idx + 2] as u16)
+            } else {
+                (0, 0, 0)
+            };
+            let rgb565 = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
+            out.push((rgb565 >> 8) as u8);
+            out.push((rgb565 & 0xFF) as u8);
+        }
+    }
+    out
+}
+
+pub fn royuan_dock_image_header(
+    slot: u8,
+    frame_count: u8,
+    frame_delay: u8,
+    total_len: u32,
+    left: u16,
+    top: u16,
+    right: u16,
+    bottom: u16,
+) -> Packet {
+    let mut u = [0u8; 64];
+    let len_le = total_len.to_le_bytes();
+    u[0] = 0xA5;
+    u[1] = slot;
+    u[2] = frame_count;
+    u[3] = frame_delay;
+    u[4] = len_le[0];
+    u[5] = len_le[1];
+    u[6] = 0;
+    u[8] = (left & 0xFF) as u8;
+    u[9] = (top & 0xFF) as u8;
+    u[10] = (right & 0xFF) as u8;
+    u[11] = (bottom & 0xFF) as u8;
+    u[12] = (left >> 8) as u8;
+    u[13] = (top >> 8) as u8;
+    u[14] = (right >> 8) as u8;
+    u[15] = (bottom >> 8) as u8;
+    u[16] = len_le[2];
+    u[17] = len_le[3];
+    royuan_bit7_checksum(&mut u);
+    royuan_wrap(u, Section::DockImageHeader)
+}
+
+pub fn royuan_dock_image_chunks(slot: u8, frame_count: u8, frame_delay: u8, data: &[u8]) -> Vec<Packet> {
+    data.chunks(56)
+        .enumerate()
+        .map(|(i, chunk)| {
+            let mut u = [0u8; 64];
+            let idx_le = (i as u16).to_le_bytes();
+            u[0] = 0x25;
+            u[1] = slot;
+            u[2] = frame_count;
+            u[3] = frame_delay;
+            u[4] = idx_le[0];
+            u[5] = idx_le[1];
+            u[6] = chunk.len() as u8;
+            u[8..8 + chunk.len()].copy_from_slice(chunk);
+            royuan_bit7_checksum(&mut u);
+            royuan_wrap(u, Section::DockImageChunk)
+        })
+        .collect()
 }
 
 pub fn compx_polling(p: &Profile) -> Packet {
@@ -891,5 +981,42 @@ mod tests {
         assert_eq!(poll[1], 0x04);
         assert_eq!(poll[3], 0x81);
         assert_eq!(wire_bytes(poll).len(), 65);
+    }
+
+    #[test]
+    fn royuan_dock_clock_and_image_packets() {
+        let clk = royuan_dock_clock(2026, 11, 30, 21, 45, 12);
+        assert_eq!(clk.bytes.len(), 65);
+        assert_eq!(clk.bytes[0], 0x00);
+        assert_eq!(clk.bytes[1], 0x28);
+        assert_eq!(clk.bytes[8], 255u8.wrapping_sub(0x28));
+        assert_eq!(clk.bytes[9], 0x07);
+        assert_eq!(clk.bytes[10], 0xEA);
+        assert_eq!(clk.bytes[11], 11);
+        assert_eq!(clk.bytes[12], 30);
+        assert_eq!(clk.bytes[13], 21);
+        assert_eq!(clk.bytes[14], 45);
+        assert_eq!(clk.bytes[15], 12);
+
+        let rgba = vec![255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255];
+        let enc = encode_rgb565_column_major(&rgba, 2, 2);
+        assert_eq!(enc, vec![0xF8, 0x00, 0x00, 0x1F, 0x07, 0xE0, 0xFF, 0xFF]);
+
+        let full_rgba = vec![0u8; 128 * 128 * 4];
+        let full_enc = encode_rgb565_column_major(&full_rgba, 128, 128);
+        assert_eq!(full_enc.len(), 32_768);
+        let hdr = royuan_dock_image_header(0, 1, 0, full_enc.len() as u32, 0, 0, 128, 128);
+        assert_eq!(hdr.bytes[1], 0xA5);
+        assert_eq!(hdr.bytes[2], 0);
+        assert_eq!(hdr.bytes[3], 1);
+        assert_eq!(u16::from_le_bytes([hdr.bytes[5], hdr.bytes[6]]), 32_768);
+        assert_eq!(hdr.bytes[11], 128);
+        assert_eq!(hdr.bytes[12], 128);
+
+        let chunks = royuan_dock_image_chunks(0, 1, 0, &full_enc);
+        assert_eq!(chunks.len(), 586);
+        assert_eq!(chunks[0].bytes[1], 0x25);
+        assert_eq!(chunks[0].bytes[7], 56);
+        assert_eq!(chunks[585].bytes[7], 8);
     }
 }

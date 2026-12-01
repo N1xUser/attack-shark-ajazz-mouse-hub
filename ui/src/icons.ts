@@ -7,6 +7,7 @@ export const icons: Record<string, string> = {
   dpi: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
   buttons: svg('<rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 2.5v6M6 8.5h12"/>'),
   lighting: svg('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>'),
+  dock: svg('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M9 16v4M15 16v4"/>'),
   performance: svg('<path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15" r="1.2"/>'),
   power: svg('<rect x="3" y="7" width="16" height="10" rx="3"/><path d="M22 11v2"/><path d="M10 9l-2 3h4l-2 3"/>'),
   profiles: svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9h8M8 13h8M8 17h5"/>'),

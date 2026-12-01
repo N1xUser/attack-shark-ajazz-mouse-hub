@@ -25,6 +25,10 @@ export interface ModelSpec {
   max_polling_hz: number;
   has_lod: boolean;
   has_motion_sync: boolean;
+  has_dock_screen: boolean;
+  dock_screen_width: number;
+  dock_screen_height: number;
+  dock_screen_slots: number;
   vendor_ids: number[];
   wired_pids: number[];
   dongle_pids: number[];
@@ -67,6 +71,7 @@ export interface Status {
   charging: boolean;
   dpi_stage: number | null;
   busy: boolean;
+  dock_connected: boolean;
   needs_permission: boolean;
   error: string | null;
 }

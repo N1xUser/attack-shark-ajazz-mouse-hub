@@ -15,15 +15,17 @@ An open-source replacement for the official **Attack Shark** desktop software on
 | **Attack Shark X11 SE** | PAW3311 | 50-24,000 (PAW3311 table) | `1D57:2125` | `1D57:FA60` | `045E:0007` | `0x07` |
 | **Ajazz AJ159 / AJ159P** | PAW3395 | 50-26,000 (step 50) | `248A:5C2E` / `5D2E` / `5E2E` / `5B2E` | `248A:5C2F` / `249A:5C2F` / `248A:5B2F` | - | CompX `MI_02` |
 | **Ajazz AJ159 PRO** | PAW3395 (8K) | 50-32,000 (step 50, up to 8000 Hz) | `3151:4026` | `3151:5008` | - | Royuan `0xFFFF:0x0002` |
-| **Ajazz AJ159 APEX** | PAW3950 (8K) | 50-42,000 (step 50, up to 8000 Hz) | `3151:4026` | `3151:5008` | - | Royuan `0xFFFF:0x0002` |
+| **Ajazz AJ159 APEX** | PAW3950 (8K) | 50-42,000 (step 50, up to 8000 Hz) | `3151:4026` | `3151:5008` (Dock LCD: `3151:5007`) | - | Royuan `0xFFFF:0x0002` |
 
-Wired USB connections detect the model immediately from the USB PID. Over the shared `1D57:FA60` 2.4 GHz receiver, the app detects the active mouse from the `device_id` byte in Input Report `0x03`, and also provides a manual model selector in the title bar.
+Wired USB connections detect the model immediately from the USB PID. Over the shared `1D57:FA60` 2.4 GHz receiver, the app detects the active mouse from the `device_id` byte in Input Report `0x03`, and also provides a manual model selector in the title bar. For models with a TFT charging dock screen (such as **Ajazz AJ159 APEX**), OpenMouse HUB natively connects to the dock screen interface (`3151:5007`) to synchronize system date/time and upload custom `128x128` RGB565 images to slots 1-5.
 
 ## Screenshots
 
 ![Button configuration and all eight DPI stages](docs/screenshots/buttons-dpi.png)
 
 ![Sensor and DPI settings](docs/screenshots/sensor.png)
+
+![Charging dock screen configuration](docs/screenshots/dock-screen.png)
 
 ## Windows
 
@@ -71,8 +73,8 @@ For BLE, connect the mouse from the system Bluetooth settings. The backend uses 
   - `profile.rs`: Profile schema and per-model validation (`validate_for`).
   - `actions.rs`, `events.rs`, `keys.rs`: Firmware action table, status report `0x03` parser, and HID key codes.
 - `crates/x6-hid`: Cross-platform HID (`hidapi` / `linux-native` hidraw / Windows HID) and BLE (`btleplug` GATT `0xFEE3`/`0xFEE4`) transport, plus the `x6ctl` CLI (`--model x6|x11|x1|x11pro|x11se`).
-- `src-tauri`: Tauri v2 desktop backend, background hotplug thread, profile persistence (`profiles.json`), and IPC commands (`get_catalog`, `get_status`, `set_model`, `apply_profile`, `reset_device`, `read_from_device`, `fix_permissions`, `preview_packets`).
-- Reverse engineering records are stored in `research/rae_01_overview.md`, `research/rae_02_connection.md`, `research/rae_03_protocol.md`, and `research/rae_04_linux_and_oss.md`. See also [technical.md](technical.md) and [ui/README.md](ui/README.md).
+- `src-tauri`: Tauri v2 desktop backend, background hotplug thread, profile persistence (`profiles.json`), and IPC commands (`get_catalog`, `get_status`, `set_model`, `apply_profile`, `reset_device`, `read_from_device`, `sync_dock_clock`, `upload_dock_image`, `fix_permissions`, `preview_packets`).
+- Reverse engineering records are stored in `research/rae_01_overview.md` through `research/rae_07_dock_screen.md`. See also [technical.md](technical.md) and [ui/README.md](ui/README.md).
 
 ## Development and Diagnostics
 

@@ -18,8 +18,8 @@ use hidapi::{DeviceInfo, HidApi};
 use serde::Serialize;
 use x6_protocol::packets::{self, Packet, Section};
 use x6_protocol::{
-    DeviceEvent, MouseModel, Profile, PID_DONGLE, USAGE_PAGE_FEATURE, USAGE_PAGE_MONITOR, USAGE_PAGE_ROYUAN,
-    USAGE_ROYUAN, VENDOR_ID, VENDOR_ID_COMPX_A, VENDOR_ID_COMPX_B, VENDOR_ID_ROYUAN,
+    DeviceEvent, MouseModel, Profile, PID_DONGLE, PID_ROYUAN_DOCK_SCREEN, USAGE_PAGE_FEATURE, USAGE_PAGE_MONITOR,
+    USAGE_PAGE_ROYUAN, USAGE_ROYUAN, VENDOR_ID, VENDOR_ID_COMPX_A, VENDOR_ID_COMPX_B, VENDOR_ID_ROYUAN,
 };
 
 use crate::{check_writable, Callback, Error, Link, MonitorMsg, Result};
@@ -357,4 +357,63 @@ fn monitor_loop(dev: hidapi::HidDevice, ack: Ack, stop: Arc<AtomicBool>, on_msg:
             }
         }
     }
+}
+
+pub fn discover_dock(api: &HidApi) -> Option<CString> {
+    let ifaces: Vec<&DeviceInfo> = api
+        .device_list()
+        .filter(|d| d.vendor_id() == VENDOR_ID_ROYUAN && d.product_id() == PID_ROYUAN_DOCK_SCREEN)
+        .collect();
+    ifaces
+        .iter()
+        .find(|d| d.usage_page() == USAGE_PAGE_ROYUAN && d.usage() == USAGE_ROYUAN)
+        .or_else(|| ifaces.iter().find(|d| d.usage_page() == USAGE_PAGE_ROYUAN))
+        .or_else(|| ifaces.iter().find(|d| !is_standard_page(d.usage_page())))
+        .map(|d| d.path().to_owned())
+}
+
+pub fn sync_dock_clock(api: &HidApi, year: u16, month: u8, day: u8, hour: u8, minute: u8, second: u8) -> Result<()> {
+    let path = discover_dock(api).ok_or(Error::Disconnected)?;
+    let dev = api.open_path(&path)?;
+    let pkt = packets::royuan_dock_clock(year, month, day, hour, minute, second);
+    retry_stall(|| dev.send_feature_report(&pkt.bytes))?;
+    Ok(())
+}
+
+pub fn upload_dock_image(
+    api: &HidApi,
+    slot: u8,
+    width: u16,
+    height: u16,
+    rgba: &[u8],
+    mut progress: impl FnMut(usize, usize),
+) -> Result<usize> {
+    let path = discover_dock(api).ok_or(Error::Disconnected)?;
+    let dev = api.open_path(&path)?;
+    let encoded = packets::encode_rgb565_column_major(rgba, width, height);
+    let hdr = packets::royuan_dock_image_header(slot, 1, 0, encoded.len() as u32, 0, 0, width, height);
+    let mut ready = false;
+    for _ in 0..10 {
+        retry_stall(|| dev.send_feature_report(&hdr.bytes))?;
+        let mut resp = vec![0u8; 65];
+        resp[0] = 0x00;
+        let _ = retry_stall(|| dev.get_feature_report(&mut resp));
+        if resp.get(1) == Some(&1) || resp.get(2) == Some(&1) {
+            ready = true;
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    if !ready {
+        return Err(Error::NoAck(0xA5));
+    }
+    thread::sleep(Duration::from_millis(100));
+    let chunks = packets::royuan_dock_image_chunks(slot, 1, 0, &encoded);
+    let total = chunks.len();
+    for (i, pkt) in chunks.iter().enumerate() {
+        thread::sleep(Duration::from_millis(3));
+        retry_stall(|| dev.send_feature_report(&pkt.bytes))?;
+        progress(i + 1, total);
+    }
+    Ok(total)
 }

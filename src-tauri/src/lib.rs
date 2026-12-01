@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
-use x6_hid::{discover, hidapi::HidApi, Device, Link, MonitorMsg, X6HidDevice};
+use x6_hid::{discover, discover_dock, hidapi::HidApi, sync_dock_clock as hid_sync_dock_clock, upload_dock_image as hid_upload_dock_image, Device, Link, MonitorMsg, X6HidDevice};
 use x6_protocol::{actions::ACTION_CATALOG, keys, DeviceEvent, ModelSpec, MouseModel, Profile, LIGHT_MODES, MODEL_SPECS};
 
 use store::{ProfileEntry, Store, StoreData};
@@ -25,6 +25,7 @@ pub struct Status {
     pub charging: bool,
     pub dpi_stage: Option<u8>,
     pub busy: bool,
+    pub dock_connected: bool,
     pub needs_permission: bool,
     pub error: Option<String>,
 }
@@ -104,7 +105,12 @@ fn spawn_hotplug(app: AppHandle, inner: Arc<Mutex<Inner>>) {
             loop {
                 let _ = api.refresh_devices();
                 let found = discover(&api);
+                let has_dock = discover_dock(&api).is_some();
                 let mut g = inner.lock().unwrap();
+                if g.status.dock_connected != has_dock {
+                    g.status.dock_connected = has_dock;
+                    emit_status(&app, &g);
+                }
                 if !g.status.busy {
                     let current = g.device.as_ref().map(|d| d.info());
                     let still_there = match &current {
@@ -120,7 +126,7 @@ fn spawn_hotplug(app: AppHandle, inner: Arc<Mutex<Inner>>) {
                         let prev_model = g.status.model;
                         g.device = None;
                         g.lost = false;
-                        g.status = Status { model: prev_model, ..Status::default() };
+                        g.status = Status { model: prev_model, dock_connected: has_dock, ..Status::default() };
                         emit_status(&app, &g);
                     }
                 }
@@ -136,6 +142,7 @@ fn spawn_hotplug(app: AppHandle, inner: Arc<Mutex<Inner>>) {
                                     model: detected.unwrap_or(prev_model),
                                     detected_model: detected,
                                     product: c.product.clone(),
+                                    dock_connected: has_dock,
                                     ..Status::default()
                                 };
                                 g.device = Some(Arc::new(Device::Hid(dev)));
@@ -144,6 +151,7 @@ fn spawn_hotplug(app: AppHandle, inner: Arc<Mutex<Inner>>) {
                                 let msg = e.to_string();
                                 g.status = Status {
                                     model: prev_model,
+                                    dock_connected: has_dock,
                                     needs_permission: cfg!(target_os = "linux") && msg.contains("Permission denied"),
                                     error: Some(msg),
                                     ..Status::default()
@@ -405,6 +413,62 @@ async fn fix_permissions(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn sync_dock_clock(
+    app: AppHandle,
+    year: u16,
+    month: u8,
+    day: u8,
+    hour: u8,
+    minute: u8,
+    second: u8,
+) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let model = state.inner.lock().unwrap().status.model;
+    if !model.spec().has_dock_screen {
+        return Err("dock screen not supported on this model".into());
+    }
+    set_busy(&app, &state, true);
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let api = HidApi::new().map_err(|e| e.to_string())?;
+        hid_sync_dock_clock(&api, year, month, day, hour, minute, second).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    set_busy(&app, &state, false);
+    res
+}
+
+#[tauri::command]
+async fn upload_dock_image(app: AppHandle, slot: u8, rgba: Vec<u8>) -> Result<usize, String> {
+    let state = app.state::<AppState>();
+    let spec = state.inner.lock().unwrap().status.model.spec();
+    if !spec.has_dock_screen {
+        return Err("dock screen not supported on this model".into());
+    }
+    let width = spec.dock_screen_width;
+    let height = spec.dock_screen_height;
+    let max_slots = spec.dock_screen_slots.max(1);
+    let slot = slot.min(max_slots - 1);
+    let expected = width as usize * height as usize * 4;
+    if rgba.len() != expected {
+        return Err(format!("expected {expected} RGBA bytes for {width}x{height}, got {}", rgba.len()));
+    }
+    set_busy(&app, &state, true);
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let api = HidApi::new().map_err(|e| e.to_string())?;
+        hid_upload_dock_image(&api, slot, width, height, &rgba, |done, total| {
+            let _ = app2.emit("apply-progress", Progress { done, total });
+        })
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    set_busy(&app, &state, false);
+    res
+}
+
+#[tauri::command]
 fn preview_packets(state: State<'_, AppState>, profile: Profile) -> Vec<(String, String)> {
     let model = state.inner.lock().unwrap().status.model;
     x6_protocol::packets::full_profile_for(&profile, model, true)
@@ -438,6 +502,8 @@ pub fn run() {
             apply_profile,
             reset_device,
             read_from_device,
+            sync_dock_clock,
+            upload_dock_image,
             fix_permissions,
             preview_packets
         ])
