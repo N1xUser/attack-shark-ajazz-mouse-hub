@@ -4737,7 +4737,7 @@ dependencies = [
 
 [[package]]
 name = "x6-control"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "env_logger",
  "log",
@@ -4751,7 +4751,7 @@ dependencies = [
 
 [[package]]
 name = "x6-hid"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "btleplug",
  "futures",
@@ -4767,7 +4767,7 @@ dependencies = [
 
 [[package]]
 name = "x6-protocol"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
